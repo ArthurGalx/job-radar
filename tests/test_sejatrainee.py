@@ -11,14 +11,13 @@ from job import Job
 from perfis import PERFIL_BR
 from scrapers.sejatrainee import SejaTraineeScraper
 
-# A fonte saiu do perfil BR junto com trainee (nov/2026) — PERFIL_BR agora
-# BARRA título com "trainee". O scraper e o mecanismo de programa nacional
+# A fonte saiu do perfil BR junto com trainee (nov/2026) — PERFIL_BR não
+# tem mais "Trainee" como cargo. O scraper e o mecanismo de programa nacional
 # continuam no código pra religar fácil; estes testes conferem o mecanismo
 # com as regras que o perfil tinha quando a fonte estava ligada.
 _REGRAS_COM_TRAINEE = replace(
     PERFIL_BR.regras,
     keywords_forte=PERFIL_BR.regras.keywords_forte + ["Trainee", "Trainees", "Programa de Trainee"],
-    termos_excluidos=[t for t in PERFIL_BR.regras.termos_excluidos if t not in ("trainee", "trainees")],
     aceitar_programa_nacional=True,
 )
 
@@ -64,8 +63,8 @@ def test_programa_nacional_passa_no_filtro_sem_cidade():
     assert vaga.combina_com(_REGRAS_COM_TRAINEE) is True
 
 
-def test_trainee_barrado_no_perfil_br_atual():
-    """Trainee saiu do radar a pedido do usuário."""
+def test_trainee_generico_fora_do_perfil_br_atual():
+    """"Trainee" sozinho deixou de ser cargo no perfil BR."""
     assert _montar("Trainee Itaú 2027 abre inscrições").combina_com(PERFIL_BR.regras) is False
 
 

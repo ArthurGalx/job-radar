@@ -160,12 +160,13 @@ CASOS_COMBINA_COM = [
     # produto/trainee e "Analista de Dados" deixou de ser cargo forte — o
     # vocabulário de dados sobrou só como QUALIFICADORES_DOMINIO.
     ("cargo-do-escopo-antigo-barrado", "Analista de Dados Pleno", "São Paulo, SP", "Presencial", PERFIL_BR, False),
-    # TRAINEE saiu do radar a pedido do usuário (nov/2026): o termo virou
-    # blocklist de título, então barra mesmo com outro cargo forte junto.
-    ("trainee-generalista-agora-barrado", "Programa Trainee 2027", "São Paulo, SP", "Presencial", PERFIL_BR, False),
-    ("trainee-de-tecnologia-agora-barrado", "Trainee de Tecnologia", "São Paulo, SP", "Presencial", PERFIL_BR, False),
-    ("trainee-no-plural-barrado", "Programa de Trainees 2027", "São Paulo, SP", "Presencial", PERFIL_BR, False),
-    ("trainee-com-cargo-forte-barrado", "Trainee Product Owner", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    # TRAINEE saiu da BUSCA (nov/2026), mas não é bloqueado: "Trainee"
+    # sozinho deixou de ser cargo, então programa de trainee genérico não
+    # passa; trainee junto de outro cargo da lista continua passando.
+    ("trainee-generalista-nao-e-mais-cargo", "Programa Trainee 2027", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("trainee-no-plural-nao-e-mais-cargo", "Programa de Trainees 2027", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("trainee-com-cargo-forte-passa", "Trainee Product Owner", "São Paulo, SP", "Presencial", PERFIL_BR, True),
+    ("trainee-com-cargo-ambiguo-e-qualificador-passa", "Trainee de Business Analyst de Tecnologia", "São Paulo, SP", "Presencial", PERFIL_BR, True),
     # Famílias adjacentes acrescentadas junto (BizOps e automação/IA).
     ("business-operations-passa", "Business Operations Analyst", "São Paulo, SP", "Presencial", PERFIL_BR, True),
     # Nível Sênior/Especialista/Liderança barrado (252 vagas, zero

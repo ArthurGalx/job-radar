@@ -62,7 +62,7 @@ Vaga de alta relevância chega na hora, com motivo da aprovação, nível e link
 | Etapa | O que faz |
 |---|---|
 | **Busca** | Varre as fontes em paralelo, com rodízio de termos pra controlar custo por ciclo |
-| **Filtra** | Cargo (forte / ambíguo + qualificador / ferramenta + cargo), cidade ou mercado remoto, idioma; barra trainee, sênior/especialista/liderança, ERP/sistemas, QA e automação industrial |
+| **Filtra** | Cargo (forte / ambíguo + qualificador / ferramenta + cargo), cidade ou mercado remoto, idioma; barra sênior/especialista/liderança, ERP/sistemas, QA e automação industrial |
 | **Pontua** | Score 0–10 por vaga: cargo, senioridade, local/distância, afinidade com o currículo e barreiras (requisitos que o candidato não atende). Abaixo de 6, a vaga fica fora da lista |
 | **Avalia (IA)** | Vaga nova com descrição recebe do Claude uma nota de encaixe com o currículo, o motivo em uma linha e as palavras da vaga que faltam no currículo — opcional, liga com os secrets `ANTHROPIC_API_KEY` e `CURRICULO` |
 | **Deduplica** | Por link e por empresa+título, pra pegar a mesma vaga republicada em fonte diferente |

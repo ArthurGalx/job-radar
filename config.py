@@ -32,11 +32,12 @@ KEYWORDS_CARGO_FORTE = [
     "Business Architect",
     "Arquiteto de Negócios",
     "Arquiteta de Negócios",
-    # TRAINEE SAIU do radar a pedido do usuário (nov/2026). "Trainee",
-    # "Trainees" e "Programa de Trainee(s)" eram cargo forte; agora o termo
-    # está em TERMOS_EXCLUIDOS_TITULO (abaixo), então título com "trainee"
-    # é barrado mesmo que outro cargo da lista bata ("Trainee Product
-    # Owner"). A fonte Seja Trainee saiu de perfis.py junto.
+    # TRAINEE SAIU da BUSCA a pedido do usuário (nov/2026): "Trainee",
+    # "Trainees" e "Programa de Trainee(s)" eram cargo forte, e como
+    # TERMOS_CARGO deriva de KEYWORDS, eram também termo de busca. A fonte
+    # Seja Trainee saiu de perfis.py junto. NÃO é bloqueio: título com
+    # trainee que bata outro cargo da lista ("Trainee Product Owner",
+    # achado por outro termo) continua passando.
     # BizOps: família medida como a de melhor relação volume/concorrência
     # pro perfil dele (10 vagas júnior/pleno só nas 22 empresas do ATS,
     # contra 14 de produto, com uma fração dos candidatos). É o que ele fez
@@ -557,8 +558,6 @@ EMPRESAS_SETOR_RESTRITO = [
 # Match por borda de palavra no título normalizado (sem acento), então
 # "sap" não bate "sapato" e "qa" não bate "qualidade".
 TERMOS_EXCLUIDOS_TITULO = [
-    # Trainee saiu do radar a pedido do usuário.
-    "trainee", "trainees",
     # Sistemas/ERP: outra profissão com nome parecido.
     "analista de sistemas", "erp", "totvs", "sap", "protheus",
     # Automação industrial: CLP/chão de fábrica, não automação de processo

@@ -127,7 +127,7 @@ _REGRAS_BR = RegrasFiltro(
     # Vaga bilíngue de mercado local existe no Brasil também ("Product
     # Owner - Francês Fluente"), então a blocklist de idioma vale nos dois
     # perfis, não só no internacional. Somada à blocklist de título
-    # (trainee, ERP/sistemas, QA, automação industrial).
+    # (ERP/sistemas, QA, automação industrial).
     termos_excluidos=IDIOMAS_NAO_FALADOS + TERMOS_EXCLUIDOS_TITULO,
     niveis_excluidos=NIVEIS_EXCLUIDOS,
     # Cláusula de não concorrência de 12 meses no contrato atual: vaga de
@@ -205,7 +205,7 @@ _SCRAPERS_BR = [
     # DESLIGADAS (nov/2026), código mantido em scrapers/:
     # - InfoJobs e Catho: 237 vagas na planilha e nenhuma inscrição; a
     #   Catho ainda vinha sem descrição em 110 de 110 vagas.
-    # - Seja Trainee: trainee saiu do radar a pedido do usuário.
+    # - Seja Trainee: trainee saiu da busca a pedido do usuário.
     DefinicaoScraper(IndeedScraper, FREQUENCIA_ALTA),       # ~1,1%
     DefinicaoScraper(GeekHunterScraper, FREQUENCIA_BAIXA),  # <1%
     DefinicaoScraper(Jobs99Scraper, FREQUENCIA_BAIXA),      # <1%, fonte confirmada funcionando
