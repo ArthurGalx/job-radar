@@ -117,6 +117,9 @@ def _linha_prazo(job) -> str:
 
 
 def notificar_vaga(job) -> bool:
+    # TODO (Fase 3): incluir aqui a % de compatibilidade com o currículo,
+    # calculada por IA, quando essa etapa for implementada.
+    #
     # Linha de publicação só aparece quando a fonte expõe isso (nem toda
     # expõe — ver Job.publicado_em / extrair_data_publicacao em job.py).
     linha_publicacao = f"<b>Publicada:</b> {job.publicado_em}\n" if job.publicado_em else ""
