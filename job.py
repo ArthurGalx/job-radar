@@ -772,6 +772,12 @@ class RegrasFiltro:
     aceitar_programa_nacional: bool = False
     setores_restritos: list[str] | None = None
     empresas_setor_restrito: list[str] | None = None
+    # Nível (ver _detectar_senioridade) que REJEITA a vaga — blocklist
+    # como termos_excluidos, só que pelo nível classificado em vez de
+    # palavra solta. Antes Sênior/Especialista/Liderança só perdiam pontos
+    # no score; a planilha mostrou zero inscrição nesses níveis (ver
+    # NIVEIS_EXCLUIDOS em config.py). None = não barra nível nenhum.
+    niveis_excluidos: list[str] | None = None
 
 
 @dataclass
@@ -981,6 +987,21 @@ class Job:
     # pontuar_relevancia precisa continuar sendo função pura — é o que
     # mantém o score testável sem tocar em serviço nenhum.
     distancia_km: float | None = None
+    # Avaliação de encaixe feita pelo Claude (ver ia/encaixe.py): nota 0-10
+    # lendo currículo + descrição, uma linha de motivo e as palavras da
+    # vaga que faltam no currículo. None/"" quando a etapa não rodou (sem
+    # chave, sem descrição, vaga abaixo da NOTA_MINIMA ou falha da API) —
+    # aí vale só `relevancia`, a nota de título.
+    nota_ia: int | None = None
+    motivo_ia: str = ""
+    palavras_faltantes: list[str] | None = None
+
+    @property
+    def nota_final(self) -> int:
+        """A nota que decide notificação imediata vs. digest: a da IA
+        quando existe (leu a descrição inteira contra o currículo), senão a
+        de título."""
+        return self.nota_ia if self.nota_ia is not None else self.relevancia
 
     def __post_init__(self):
         """Sobrepõe modalidade="Remoto" quando o TÍTULO contradiz (Híbrido/
@@ -1227,6 +1248,8 @@ class Job:
         excluida = regras.termos_excluidos is not None and any(
             _contem_termo(_normalizar(t), titulo_norm) for t in regras.termos_excluidos
         )
+        if regras.niveis_excluidos and self.senioridade in regras.niveis_excluidos:
+            excluida = True
 
         return _Avaliacao(
             aprovada=bate_keyword and bate_cidade and not excluida,

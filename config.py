@@ -32,22 +32,11 @@ KEYWORDS_CARGO_FORTE = [
     "Business Architect",
     "Arquiteto de Negócios",
     "Arquiteta de Negócios",
-    # TRAINEE saiu do eixo ambíguo (onde exigia qualificador de tecnologia
-    # no título) a pedido do usuário, que quer ver TODOS os programas do
-    # mercado, não só os de tech. A decisão anterior fazia sentido pra quem
-    # busca vaga efetiva — "Trainee" aparece em banco, varejo e indústria —,
-    # mas programa de trainee é outra coisa: é seleção para formar
-    # generalista, aceita qualquer graduação (ele tem Administração pela
-    # USP) e a área é definida durante o programa. Filtrar por domínio aqui
-    # descartava justamente o que ele quer disputar.
-    "Trainee",
-    # Plural precisa de entrada própria: o match de cargo é por borda de
-    # palavra (ver _contem_termo em job.py), então "Trainee" NÃO bate
-    # "Trainees" — e título como "Nova Era Trainees" ou "Programa de
-    # Trainees 2027" ficava fora do radar inteiro, não só do nível.
-    "Trainees",
-    "Programa de Trainee",
-    "Programa de Trainees",
+    # TRAINEE SAIU do radar a pedido do usuário (nov/2026). "Trainee",
+    # "Trainees" e "Programa de Trainee(s)" eram cargo forte; agora o termo
+    # está em TERMOS_EXCLUIDOS_TITULO (abaixo), então título com "trainee"
+    # é barrado mesmo que outro cargo da lista bata ("Trainee Product
+    # Owner"). A fonte Seja Trainee saiu de perfis.py junto.
     # BizOps: família medida como a de melhor relação volume/concorrência
     # pro perfil dele (10 vagas júnior/pleno só nas 22 empresas do ATS,
     # contra 14 de produto, com uma fração dos candidatos). É o que ele fez
@@ -60,12 +49,15 @@ KEYWORDS_CARGO_FORTE = [
     # Automação e IA aplicada: o diferencial mais raro do currículo (Make,
     # APIs REST, webhooks, agente de IA com ROI medido). Volume menor, mas
     # quase nenhum concorrente pleno tem caso real.
-    "Especialista em Automação",
+    #
+    # "Especialista em Automação" e "Especialista em Inteligência
+    # Artificial" SAÍRAM: o nível "Especialista" passou a ser barrado (ver
+    # NIVEIS_EXCLUIDOS abaixo), então buscar por eles só gastaria sessão de
+    # busca pra trazer vaga que o filtro descarta.
     "Consultor de Automação",
     "AI Operations",
     "AI Business Operations",
     "Analista de Inteligência Artificial",
-    "Especialista em Inteligência Artificial",
     # "Product Discovery" fica só em TERMOS_FERRAMENTA (busca), não aqui:
     # é método, não cargo — como keyword duplicaria o termo de busca (a
     # derivação TERMOS_CARGO já puxa toda KEYWORDS) e gastaria uma sessão
@@ -117,7 +109,9 @@ KEYWORDS_CARGO_AMBIGUO = [
     "Assistente de Produto",
     "Business Analyst",
     "Analista de Negócios",
-    "Analista de Sistemas",
+    # "Analista de Sistemas" SAIU: na planilha, o usuário marcou a maioria
+    # como "Não gostei" e não se inscreveu em nenhuma. Também virou termo
+    # excluído (TERMOS_EXCLUIDOS_TITULO), não só deixou de ser buscado.
     "Analista de Processos",
     "Analista de Operações",
     "Analista Funcional",
@@ -170,7 +164,8 @@ QUALIFICADORES_DOMINIO = [
     "cloud",
     "api",
     "crm",
-    "erp",
+    # "erp" SAIU: vaga de ERP é exatamente o que TERMOS_EXCLUIDOS_TITULO
+    # barra — qualificá-la aqui e excluí-la lá seria contraditório.
     "ia",
     "ai",
     "dados",
@@ -203,7 +198,6 @@ QUALIFICADORES_CARGO = [
     "analyst",
     "owner",
     "manager",
-    "trainee",
     "especialista",
     "specialist",
     "consultor",
@@ -236,11 +230,15 @@ TERMOS_CARGO_EXTRA = [
     "product manager junior",
     "produto digital",
     "gestão de produtos",
-    # "Trainee" sozinho já entra via KEYWORDS (derivação abaixo) e traz o
-    # volume bruto de trainee de TODA área — estes dois vão direto no
-    # recorte que interessa, pra não depender só do filtro pós-busca.
-    "programa de trainee",
-    "trainee 2027",
+    # APM: só 11 vagas no histórico, mas 4 inscrições — a melhor taxa da
+    # planilha. "Associate Product Manager" já vira busca pela derivação
+    # abaixo; a sigla e a forma curta vão como rede extra. A sigla NÃO
+    # entra em KEYWORDS: "APM" também é Application Performance Monitoring
+    # (vaga de SRE/observabilidade). O título "APM (Associate Product
+    # Manager)" já aprova pelo nome por extenso.
+    "apm",
+    "apm produto",
+    "associate pm",
     "business operations",
     "analista de automacao de processos",
     "inteligencia artificial aplicada",
@@ -433,7 +431,19 @@ INTERVALO_MINUTOS = int(os.getenv("INTERVALO_MINUTOS", 180))
 # em SP (+2), e trainee de tech presencial. Vaga sem senioridade no título
 # ou acima do alvo (sênior/gerência) cai pro digest, que é o que se quer.
 # Reavaliar com dado real depois de alguns dias rodando no escopo novo.
-LIMIAR_DIGEST_IMEDIATO = 6
+#
+# Subiu pra 7 junto com NOTA_MINIMA = 6 (abaixo): com a nota mínima em 6,
+# limiar imediato também em 6 mandaria TUDO pra notificação na hora e o
+# digest ficaria vazio. Quando a nota da IA existe (ver ia/encaixe.py), é
+# ela que decide imediata vs. digest, não esta nota de título.
+LIMIAR_DIGEST_IMEDIATO = 7
+
+# Nota mínima pra vaga entrar na lista (Telegram + planilha). MEDIDO na
+# planilha (nov/2026): vagas com nota >= 6 eram 373 de ~790 (47%) e
+# continham 45 das 50 inscrições do usuário — metade da leitura, perdendo
+# 5 inscrições. Vaga abaixo disso é salva como vista (pra não ser
+# reavaliada todo ciclo) mas não notifica nem vai pra planilha.
+NOTA_MINIMA = 6
 
 # Hora UTC a partir da qual o digest diário pode disparar (uma vez por
 # perfil, por dia — ver _enviar_digest_diario). Quem dispara de fato é o
@@ -540,6 +550,30 @@ EMPRESAS_SETOR_RESTRITO = [
     "arbo", "imovelweb", "vivareal", "viva real", "zap imoveis",
 ]
 
+# Blocklist de título fora de idioma — mesma mecânica de
+# IDIOMAS_NAO_FALADOS (abaixo): bate no título = REJEITA, por mais que
+# cargo e cidade aprovem. MEDIDO na planilha (nov/2026): o usuário marcou a
+# maioria destas como "Não gostei" e não se inscreveu em nenhuma.
+# Match por borda de palavra no título normalizado (sem acento), então
+# "sap" não bate "sapato" e "qa" não bate "qualidade".
+TERMOS_EXCLUIDOS_TITULO = [
+    # Trainee saiu do radar a pedido do usuário.
+    "trainee", "trainees",
+    # Sistemas/ERP: outra profissão com nome parecido.
+    "analista de sistemas", "erp", "totvs", "sap", "protheus",
+    # Automação industrial: CLP/chão de fábrica, não automação de processo
+    # de negócio — "Analista de Automação" (cargo forte) segue passando.
+    "automacao industrial", "automacao e controle",
+    # Qualidade de software.
+    "qa", "quality assurance", "tester", "teste", "testes",
+]
+
+# Nível barrado pelo título (ver _detectar_senioridade em job.py). MEDIDO
+# na planilha (nov/2026): Sênior, Especialista e Liderança eram 252 vagas
+# (32% da lista) e o usuário se inscreveu em zero. Antes só tiravam 2
+# pontos da nota; agora a vaga nem entra.
+NIVEIS_EXCLUIDOS = ["Sênior", "Especialista", "Liderança"]
+
 # Blocklist de idioma: título que exige uma língua que o usuário não fala é
 # REJEITADO, por mais que cargo, cidade e mercado aprovem. Ele fala
 # português (nativo) e inglês (avançado) — qualquer outra língua no título
@@ -619,5 +653,29 @@ IDIOMAS_NAO_FALADOS = [
 # rende. Vaga de lá fica sem afinidade, o que é limitação conhecida do
 # eixo, não julgamento sobre a vaga.
 FONTES_COM_DESCRICAO = {"Gupy", "Solides"}
+
+# Nota de encaixe por IA (ver ia/encaixe.py): o Claude lê o currículo e a
+# descrição da vaga e devolve nota 0-10, uma linha de motivo e as palavras
+# da vaga que faltam no currículo. Só roda em vaga NOVA, com descrição, que
+# já passou em todos os filtros e na NOTA_MINIMA — é o que mantém o custo
+# em poucas chamadas por ciclo.
+#
+# Tudo opcional: sem chave ou sem currículo, a etapa é pulada e o radar
+# segue com a nota de título, como antes. Chave e currículo vêm de
+# secret/.env (o repositório é versionado; currículo tem dado pessoal).
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+MODELO_IA = os.getenv("MODELO_IA", "claude-opus-5-5")
+# Texto do currículo: secret CURRICULO no GitHub Actions, ou arquivo local
+# curriculo.txt na raiz (gitignored) pra rodar na máquina.
+CURRICULO_PATH = os.path.join(os.path.dirname(__file__), "curriculo.txt")
+CURRICULO = os.getenv("CURRICULO", "")
+# Descrição curta demais (só o título repetido, "ver no site") não dá base
+# pra nota — não vale a chamada.
+MIN_CHARS_DESCRICAO_IA = 200
+# Teto de chamadas por ciclo, por perfil. Rede de segurança pro primeiro
+# ciclo depois de ligar a etapa (ou de mudar filtro), quando muita vaga
+# chega como "nova" de uma vez — passou do teto, a vaga segue só com a
+# nota de título.
+MAX_AVALIACOES_IA_POR_CICLO = 40
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "data", "jobs.db")

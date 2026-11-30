@@ -1,4 +1,5 @@
 
+import html
 import json
 
 import requests
@@ -116,10 +117,20 @@ def _linha_prazo(job) -> str:
     return f"<b>🗓 Inscrições até:</b> {dia}/{mes}/{ano}\n"
 
 
+def _linhas_ia(job) -> str:
+    """Nota de encaixe do Claude (ver ia/encaixe.py), quando rodou. O
+    motivo e as palavras vêm de texto gerado a partir do anúncio, então
+    são escapados — a mensagem vai com parse_mode=HTML, e um "<" solto
+    derrubaria o envio inteiro."""
+    if job.nota_ia is None:
+        return ""
+    linhas = f"<b>Encaixe (IA):</b> {job.nota_ia}/10 — {html.escape(job.motivo_ia)}\n"
+    if job.palavras_faltantes:
+        linhas += f"<b>Falta no currículo:</b> {html.escape(', '.join(job.palavras_faltantes))}\n"
+    return linhas
+
+
 def notificar_vaga(job) -> bool:
-    # TODO (Fase 3): incluir aqui a % de compatibilidade com o currículo,
-    # calculada por IA, quando essa etapa for implementada.
-    #
     # Linha de publicação só aparece quando a fonte expõe isso (nem toda
     # expõe — ver Job.publicado_em / extrair_data_publicacao em job.py).
     linha_publicacao = f"<b>Publicada:</b> {job.publicado_em}\n" if job.publicado_em else ""
@@ -129,6 +140,7 @@ def notificar_vaga(job) -> bool:
         f"{_linha_aviso_antiga(job)}"
         f"<b>Relevância:</b> {_linha_relevancia(job.relevancia)}\n"
         f"<b>Motivo:</b> {job.motivo}\n"
+        f"{_linhas_ia(job)}"
         f"<b>Empresa:</b> {job.empresa}\n"
         f"<b>Cargo:</b> {job.titulo}\n"
         f"<b>Nível:</b> {job.senioridade}\n"
@@ -158,6 +170,7 @@ def notificar_vaga_exploratoria(job) -> bool:
         f"{_linha_aviso_antiga(job)}"
         f"<b>Relevância:</b> {_linha_relevancia(job.relevancia)}\n"
         f"<b>Motivo:</b> {job.motivo}\n"
+        f"{_linhas_ia(job)}"
         f"<b>Empresa:</b> {job.empresa}\n"
         f"<b>Cargo:</b> {job.titulo}\n"
         f"<b>Nível:</b> {job.senioridade}\n"

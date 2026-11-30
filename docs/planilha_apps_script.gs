@@ -16,6 +16,16 @@
  *   { "token": "...", "colunas": ["encontrada_em", ...], "linha": {...} }
  * A ordem das colunas vem no próprio payload de propósito: acrescentar um
  * campo novo no Python não obriga a mexer e republicar este script.
+ *
+ * ACOMPANHAMENTO (colunas suas, o robô nunca escreve nelas):
+ *   - etapa: lista fixa (inscrito, teste, entrevista, recusado, aprovado),
+ *     pra dar pra contar em que etapa a candidatura mais trava.
+ *   - data_inscricao: preenchida sozinha com a data de hoje quando a etapa
+ *     vira "inscrito" (ver onEdit), e editável à mão.
+ * Pra criar as duas e limpar o "Fit Cultural" que veio preenchido na
+ * coluna "Fazer prova": no editor do Apps Script, escolha a função
+ * configurarAcompanhamento e clique em Executar (uma vez só). Linhas novas
+ * que o robô cria já nascem com a lista de etapas e com "Fazer prova" vazia.
  */
 
 // TROQUE por um valor secreto seu (qualquer string longa e aleatória) e
@@ -24,6 +34,17 @@ var TOKEN = 'COLE_AQUI_UM_SEGREDO_LONGO';
 
 // Aba que recebe as vagas. Precisa existir na planilha.
 var ABA = 'Página1';
+
+var COLUNA_ETAPA = 'etapa';
+var COLUNA_DATA_INSCRICAO = 'data_inscricao';
+var ETAPAS = ['inscrito', 'teste', 'entrevista', 'recusado', 'aprovado'];
+
+// Coluna sua que veio preenchida com "Fit Cultural" em ~380 linhas. O robô
+// não escreve nela (manda vazio em toda coluna que não é dele); o valor
+// veio de preenchimento na própria planilha. configurarAcompanhamento()
+// limpa o que já existe; doPost garante vazio nas linhas novas.
+var COLUNA_FAZER_PROVA = 'Fazer prova';
+var VALOR_PADRAO_FAZER_PROVA = 'Fit Cultural';
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -103,6 +124,7 @@ function doPost(e) {
       valores[indicePorNome[colunas[j]]] = (valor === undefined || valor === null) ? '' : valor;
     }
     aba.appendRow(valores);
+    _prepararLinhaNova(aba, aba.getLastRow(), indicePorNome);
 
     return _resposta({ ok: true });
   } catch (erro) {
@@ -116,4 +138,124 @@ function _resposta(objeto) {
   return ContentService
     .createTextOutput(JSON.stringify(objeto))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+
+// ---------------------------------------------------------------------------
+// Acompanhamento da candidatura
+// ---------------------------------------------------------------------------
+
+function _aba() {
+  var planilha = SpreadsheetApp.getActiveSpreadsheet();
+  return planilha.getSheetByName(ABA) || planilha.getSheets()[0];
+}
+
+function _indicesPorNome(aba) {
+  var cabecalho = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
+  var indices = {};
+  for (var c = 0; c < cabecalho.length; c++) {
+    indices[String(cabecalho[c]).trim()] = c;
+  }
+  return indices;
+}
+
+// Cria a coluna no fim se ainda não existir; devolve o número (1-based).
+function _garantirColuna(aba, nome) {
+  var indices = _indicesPorNome(aba);
+  if (nome in indices) return indices[nome] + 1;
+  var nova = aba.getLastColumn() + 1;
+  aba.getRange(1, nova).setValue(nome).setFontWeight('bold');
+  return nova;
+}
+
+function _regraEtapa() {
+  return SpreadsheetApp.newDataValidation()
+    .requireValueInList(ETAPAS, true)
+    .setAllowInvalid(false)
+    .build();
+}
+
+function _regraData() {
+  return SpreadsheetApp.newDataValidation()
+    .requireDate()
+    .setAllowInvalid(false)
+    .build();
+}
+
+// Linha recém-criada pelo robô: lista de etapas e validação de data (a
+// validação aplicada na coluna inteira não alcança linha acrescentada
+// depois), e "Fazer prova" vazia.
+function _prepararLinhaNova(aba, numeroLinha, indicePorNome) {
+  if (COLUNA_ETAPA in indicePorNome) {
+    aba.getRange(numeroLinha, indicePorNome[COLUNA_ETAPA] + 1).setDataValidation(_regraEtapa());
+  }
+  if (COLUNA_DATA_INSCRICAO in indicePorNome) {
+    aba.getRange(numeroLinha, indicePorNome[COLUNA_DATA_INSCRICAO] + 1)
+      .setDataValidation(_regraData())
+      .setNumberFormat('dd/mm/yyyy');
+  }
+  if (COLUNA_FAZER_PROVA in indicePorNome) {
+    aba.getRange(numeroLinha, indicePorNome[COLUNA_FAZER_PROVA] + 1).clearContent();
+  }
+}
+
+// Rode UMA vez pelo editor (Executar > configurarAcompanhamento).
+function configurarAcompanhamento() {
+  var aba = _aba();
+  var colEtapa = _garantirColuna(aba, COLUNA_ETAPA);
+  var colData = _garantirColuna(aba, COLUNA_DATA_INSCRICAO);
+
+  var linhas = aba.getLastRow() - 1;
+  if (linhas > 0) {
+    aba.getRange(2, colEtapa, linhas, 1).setDataValidation(_regraEtapa());
+    aba.getRange(2, colData, linhas, 1).setDataValidation(_regraData()).setNumberFormat('dd/mm/yyyy');
+  }
+
+  var limpas = _limparPadraoFazerProva(aba);
+  SpreadsheetApp.getActiveSpreadsheet().toast(
+    'Colunas etapa e data_inscricao prontas. "' + VALOR_PADRAO_FAZER_PROVA +
+    '" apagado de ' + limpas + ' linha(s) em "' + COLUNA_FAZER_PROVA + '".'
+  );
+}
+
+// Apaga o "Fit Cultural" padrão. Preserva a linha em que você já marcou
+// inscrição (coluna "Fiz inscrição?" marcada, ou etapa preenchida): ali o
+// valor pode ter sido escolhido de propósito.
+function _limparPadraoFazerProva(aba) {
+  var indices = _indicesPorNome(aba);
+  if (!(COLUNA_FAZER_PROVA in indices) || aba.getLastRow() < 2) return 0;
+
+  var dados = aba.getRange(2, 1, aba.getLastRow() - 1, aba.getLastColumn()).getValues();
+  var iProva = indices[COLUNA_FAZER_PROVA];
+  var iInscricao = indices['Fiz inscrição?'];
+  var iEtapa = indices[COLUNA_ETAPA];
+  var limpas = 0;
+
+  for (var l = 0; l < dados.length; l++) {
+    if (String(dados[l][iProva]).trim() !== VALOR_PADRAO_FAZER_PROVA) continue;
+    var inscrito = iInscricao !== undefined && dados[l][iInscricao] === true;
+    var temEtapa = iEtapa !== undefined && String(dados[l][iEtapa]).trim() !== '';
+    if (inscrito || temEtapa) continue;
+    aba.getRange(l + 2, iProva + 1).clearContent();
+    limpas++;
+  }
+  return limpas;
+}
+
+// Gatilho simples (não precisa publicar de novo): quando a etapa vira
+// "inscrito" e a data está vazia, preenche com hoje.
+function onEdit(e) {
+  if (!e || !e.range) return;
+  var aba = e.range.getSheet();
+  if (aba.getName() !== _aba().getName() || e.range.getRow() < 2) return;
+
+  var indices = _indicesPorNome(aba);
+  if (!(COLUNA_ETAPA in indices) || !(COLUNA_DATA_INSCRICAO in indices)) return;
+  if (e.range.getColumn() !== indices[COLUNA_ETAPA] + 1) return;
+  if (String(e.range.getValue()).trim() !== 'inscrito') return;
+
+  var celulaData = aba.getRange(e.range.getRow(), indices[COLUNA_DATA_INSCRICAO] + 1);
+  if (celulaData.getValue() === '') {
+    celulaData.setValue(new Date()).setNumberFormat('dd/mm/yyyy');
+  }
 }

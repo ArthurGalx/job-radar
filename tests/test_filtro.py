@@ -134,45 +134,21 @@ def test_extrair_escopo_remoto(nome, local, modalidade, esperado):
 # ---------------------------------------------------------------------------
 
 CASOS_COMBINA_COM = [
-    # Anti-regressão crítica (mesmo caso do teste de escopo, agora
-    # end-to-end): vaga americana sem sigla de estado tem que ser barrada
-    # no perfil internacional (que só aceita LATAM/Ibéria).
-    ("seattle-barrada-perfil-intl", "Senior Product Manager", "Greater Seattle Area", "Remoto", PERFIL_INTL, False),
-    # Remota sem mercado declarado: só passa se o TÍTULO afirmar idioma/
-    # região (spanish/portuguese/latam/...) — regra adicionada depois que
-    # cargo remoto sem relação nenhuma com o mercado passava só por não ter
-    # nada que o rejeitasse.
-    # Era "passa" quando o perfil mirava mercado hispanofalante. Virou
-    # rejeição: o usuário fala português e inglês, e vaga que pede espanhol
-    # no título entra na blocklist (ver TERMOS_EXCLUIDOS_INTL).
-    ("spanish-speaking-agora-barrada", "Spanish Speaking Product Owner", "Remote", "Remoto", PERFIL_INTL, False),
-    ("portuguese-speaking-sem-mercado-passa", "Portuguese Speaking Product Owner", "Remote", "Remoto", PERFIL_INTL, True),
-    ("product-owner-latam-passa", "Product Owner LATAM", "Remote", "Remoto", PERFIL_INTL, True),
-    # Era barrada quando o perfil EXIGIA marcador de idioma no título
-    # (espanhol/português/LATAM) pra vaga remota sem mercado declarado.
-    # Passou a valer o oposto: anúncio internacional é escrito em inglês
-    # por padrão e quase nunca repete "english" no título, então exigir o
-    # marcador rejeitava justamente a vaga remota global dos EUA e do Reino
-    # Unido que o usuário pediu pra priorizar. O controle de idioma virou a
-    # blocklist (ver TERMOS_EXCLUIDOS_INTL / IDIOMAS_NAO_FALADOS).
-    ("remota-global-sem-mercado-agora-passa", "Senior Product Owner", "Remote", "Remoto", PERFIL_INTL, True),
-    # EUA e Reino Unido foram ACEITOS a pedido explícito do usuário — ele
-    # quer ver essas vagas, mesmo sabendo que boa parte exige autorização de
-    # trabalho local. Este caso era o oposto ("us-only-continua-barrada")
-    # até então.
-    ("us-only-agora-passa", "Product Owner", "Remote — US only", "Remoto", PERFIL_INTL, True),
-    ("uk-passa", "Product Owner", "Remote - United Kingdom", "Remoto", PERFIL_INTL, True),
-    # O mercado continua sendo allowlist: país que não está na lista segue
-    # barrado, e a blocklist de idioma continua valendo por cima do
-    # mercado aceito.
-    ("india-continua-barrada", "Product Owner", "Remote - India", "Remoto", PERFIL_INTL, False),
-    ("us-only-com-espanhol-barrada", "Product Owner (Spanish Speaker)", "Remote — US only", "Remoto", PERFIL_INTL, False),
-    # Mercado CONFIRMADO no texto dispensa o sinal de idioma no título — o
-    # país hispanofalante já é o próprio sinal.
-    # Portugal e não Espanha: mercado hispanofalante saiu de
-    # MERCADOS_REMOTO_ACEITOS_INTL junto com a virada pra inglês/português.
-    ("mercado-confirmado-dispensa-idioma-no-titulo", "Senior Product Owner", "Remote - Portugal", "Remoto", PERFIL_INTL, True),
-    ("mercado-hispanofalante-agora-barrado", "Senior Product Owner", "Remote - Espanha", "Remoto", PERFIL_INTL, False),
+    # Perfil internacional (nov/2026): virou PO/PM em Lisboa e no Porto —
+    # CIDADES_INTL é allowlist de cidade portuguesa, sem "Remote". Remoto
+    # global (12 vagas, zero inscrição) deixou de passar.
+    ("seattle-barrada-perfil-intl", "Product Manager Digital", "Greater Seattle Area", "Remoto", PERFIL_INTL, False),
+    ("lisboa-passa-perfil-intl", "Product Owner", "Lisbon, Lisbon, Portugal", "Híbrido", PERFIL_INTL, True),
+    ("lisboa-em-portugues-passa", "Product Owner", "Lisboa, Portugal", "Presencial", PERFIL_INTL, True),
+    ("porto-passa-perfil-intl", "Associate Product Manager", "Porto, Porto, Portugal", "Presencial", PERFIL_INTL, True),
+    ("grande-lisboa-passa", "Product Analyst", "Oeiras, Lisboa, Portugal", "Híbrido", PERFIL_INTL, True),
+    ("remota-global-agora-barrada", "Product Owner", "Remote", "Remoto", PERFIL_INTL, False),
+    ("us-only-agora-barrada", "Product Owner", "Remote — US only", "Remoto", PERFIL_INTL, False),
+    ("remota-ancorada-em-lisboa-passa", "Product Owner", "Lisbon, Portugal", "Remoto", PERFIL_INTL, True),
+    ("madrid-barrada", "Product Owner", "Madrid, Spain", "Presencial", PERFIL_INTL, False),
+    ("braga-fora-da-lista-barrada", "Product Owner", "Braga, Portugal", "Presencial", PERFIL_INTL, False),
+    # Corte de nível vale nos dois perfis.
+    ("senior-barrado-perfil-intl", "Senior Product Owner", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
 
     # Perfil Brasil: cargo e cidade são checados em campos separados
     # (título vs. local) — cidade fora da lista aceita barra mesmo com
@@ -184,23 +160,35 @@ CASOS_COMBINA_COM = [
     # produto/trainee e "Analista de Dados" deixou de ser cargo forte — o
     # vocabulário de dados sobrou só como QUALIFICADORES_DOMINIO.
     ("cargo-do-escopo-antigo-barrado", "Analista de Dados Pleno", "São Paulo, SP", "Presencial", PERFIL_BR, False),
-    # keywords_ambiguo (ex: "Trainee", "Business Analyst") só conta com
-    # qualificador de domínio junto no título — sozinho é ruído de outra
-    # área (banco, varejo, RH, finanças).
-    # "Trainee" era cargo AMBÍGUO (exigia qualificador de tecnologia no
-    # título) e virou FORTE a pedido do usuário: programa de trainee é
-    # seleção pra formar generalista, aceita qualquer graduação e define a
-    # área durante o programa — filtrar por domínio descartava justamente
-    # o que ele quer disputar.
-    ("trainee-generalista-agora-passa", "Programa Trainee 2027", "São Paulo, SP", "Presencial", PERFIL_BR, True),
-    ("trainee-de-tecnologia-passa", "Trainee de Tecnologia", "São Paulo, SP", "Presencial", PERFIL_BR, True),
-    # MEDIDO nos títulos reais do Seja Trainee: sem entrada própria pro
-    # plural, "Programa de Trainees 2027" ficava fora do radar inteiro (o
-    # match de cargo é por borda de palavra).
-    ("trainee-no-plural-passa", "Programa de Trainees 2027", "São Paulo, SP", "Presencial", PERFIL_BR, True),
+    # TRAINEE saiu do radar a pedido do usuário (nov/2026): o termo virou
+    # blocklist de título, então barra mesmo com outro cargo forte junto.
+    ("trainee-generalista-agora-barrado", "Programa Trainee 2027", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("trainee-de-tecnologia-agora-barrado", "Trainee de Tecnologia", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("trainee-no-plural-barrado", "Programa de Trainees 2027", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("trainee-com-cargo-forte-barrado", "Trainee Product Owner", "São Paulo, SP", "Presencial", PERFIL_BR, False),
     # Famílias adjacentes acrescentadas junto (BizOps e automação/IA).
     ("business-operations-passa", "Business Operations Analyst", "São Paulo, SP", "Presencial", PERFIL_BR, True),
-    ("especialista-automacao-passa", "Especialista em Automação", "São Paulo, SP", "Presencial", PERFIL_BR, True),
+    # Nível Sênior/Especialista/Liderança barrado (252 vagas, zero
+    # inscrição na planilha) — antes só perdia 2 pontos.
+    ("especialista-automacao-agora-barrado", "Especialista em Automação", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("po-senior-barrado", "Product Owner Sênior", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("po-sr-barrado", "Product Owner Sr", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("head-de-produto-barrado", "Head de Produto Digital", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("coordenador-barrado", "Coordenador de Business Operations", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("po-pleno-continua-passando", "Product Owner Pleno", "São Paulo, SP", "Presencial", PERFIL_BR, True),
+    ("apm-sem-nivel-continua-passando", "APM (Associate Product Manager)", "São Paulo, SP", "Presencial", PERFIL_BR, True),
+    # Analista de sistemas / ERP / QA / automação industrial: maioria
+    # marcada "Não gostei", nenhuma inscrição.
+    ("analista-de-sistemas-barrado", "Analista de Sistemas - Produto Digital", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("erp-totvs-barrado", "Analista de Processos TOTVS Protheus", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("sap-barrado", "Business Analyst SAP", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("automacao-industrial-barrada", "Analista de Automação Industrial", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("automacao-e-controle-barrada", "Analista de Automação e Controle", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("qa-barrado", "Analista de QA - Produto Digital", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    ("testes-barrado", "Analista de Testes de Software", "São Paulo, SP", "Presencial", PERFIL_BR, False),
+    # Borda de palavra: "sap" não bate palavra maior, e automação de
+    # PROCESSO (o diferencial do currículo) segue passando.
+    ("automacao-de-processos-continua-passando", "Analista de Automação de Processos", "São Paulo, SP", "Presencial", PERFIL_BR, True),
     ("ai-business-operations-passa", "AI Business Operations Analyst", "São Paulo, SP", "Presencial", PERFIL_BR, True),
     # "Analista de Operações" continua ambíguo: sozinho pega back-office de
     # banco e operação de logística.
@@ -232,17 +220,15 @@ CASOS_COMBINA_COM = [
     ("remoto-brasil-passa-no-perfil-br", "Product Owner", "Remote - Brazil", "Remoto", PERFIL_BR, True),
     ("remoto-latam-passa-no-perfil-br", "Product Owner", "Remote - LATAM", "Remoto", PERFIL_BR, True),
     # Blocklist do perfil internacional: o usuário fala português e inglês,
-    # não espanhol. Vaga que exige espanhol no título é rejeitada mesmo
-    # passando em cargo e mercado — sem isso ela entrava pelo eixo de
-    # mercado (LATAM aceito), já que o gate de idioma só olha vaga SEM
-    # mercado declarado.
-    ("exige-espanhol-barrada", "Product Owner (Spanish Speaker)", "Remote - LATAM", "Remoto", PERFIL_INTL, False),
+    # não espanhol. Vaga que exige outra língua no título é rejeitada mesmo
+    # passando em cargo e cidade.
+    ("exige-espanhol-barrada", "Product Owner (Spanish Speaker)", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
     # A blocklist cobre TODA língua fora de português e inglês, não só
     # espanhol — francês, alemão, holandês e nórdicas aparecem bastante em
-    # vaga remota europeia.
-    ("exige-frances-barrada", "Product Owner - French Speaking", "Remote - LATAM", "Remoto", PERFIL_INTL, False),
-    ("exige-alemao-barrada", "Product Owner (German C1)", "Remote - LATAM", "Remoto", PERFIL_INTL, False),
-    ("exige-holandes-barrada", "Product Owner - Dutch Native", "Remote - LATAM", "Remoto", PERFIL_INTL, False),
+    # vaga europeia.
+    ("exige-frances-barrada", "Product Owner - French Speaking", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
+    ("exige-alemao-barrada", "Product Owner (German C1)", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
+    ("exige-holandes-barrada", "Product Owner - Dutch Native", "Porto, Portugal", "Presencial", PERFIL_INTL, False),
     # A blocklist vale no perfil BRASIL também: vaga bilíngue de mercado
     # local existe aqui ("Product Owner - Francês Fluente").
     ("exige-frances-barrada-no-br", "Product Owner - Francês Fluente", "São Paulo, SP", "Presencial", PERFIL_BR, False),
@@ -250,8 +236,8 @@ CASOS_COMBINA_COM = [
     # Menção a PAÍS não é exigência de idioma: o match é por borda de
     # palavra, então "german" não bate "Germany".
     ("pais-no-titulo-nao-e-idioma", "Product Owner - Germany Team", "São Paulo, SP", "Presencial", PERFIL_BR, True),
-    ("exige-espanhol-em-espanhol-barrada", "Product Owner - Español", "Remote - LATAM", "Remoto", PERFIL_INTL, False),
-    ("portugues-continua-passando", "Product Owner - Portuguese Speaker", "Remote - LATAM", "Remoto", PERFIL_INTL, True),
+    ("exige-espanhol-em-espanhol-barrada", "Product Owner - Español", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
+    ("portugues-continua-passando", "Product Owner - Portuguese Speaker", "Lisbon, Portugal", "Presencial", PERFIL_INTL, True),
     # MEDIDO ao vivo na Gupy: o card corta o nome da cidade em ~10
     # caracteres ("Santo Andr... - SP"). CIDADES tem as duas grafias por
     # causa disso — nenhuma das duas cobre a outra (borda de palavra).

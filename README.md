@@ -3,13 +3,13 @@
 <!-- ![JobRadar](assets/cover.png) -->
 
 # 📡 JobRadar
-### Monitor Automatizado de Vagas de Produto & Trainee em Tech
+### Monitor Automatizado de Vagas de Produto em Tech
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-Scraping-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-Banco%20versionado-07405E?style=for-the-badge&logo=sqlite&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-Cron-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
-![Tests](https://img.shields.io/badge/testes-208%20passing-success?style=for-the-badge)
+![Tests](https://img.shields.io/badge/testes-243%20passing-success?style=for-the-badge)
 ![Status](https://img.shields.io/badge/status-em%20produção-success?style=for-the-badge)
 
 **Autora:** Liliam Kezia Oliveira Souza
@@ -20,7 +20,7 @@
 
 ## 💎 Proposta de valor
 
-> Vaga boa de produto (PO/PM júnior) e programa de trainee em tecnologia abre pouco e fecha rápido — quem checa o board duas vezes por dia perde pra quem checou na primeira hora. **JobRadar** é um sistema de monitoramento contínuo que substitui essa checagem manual: varre **11 fontes** de 3 em 3 horas, das 8h à meia-noite, filtra por cargo/cidade/mercado/idioma com três níveis de confiança, pontua cada vaga por relevância e notifica no Telegram — rodando de graça, sem servidor próprio, 24 horas por dia.
+> Vaga boa de produto (PO/PM/APM júnior e pleno) abre pouco e fecha rápido — quem checa o board duas vezes por dia perde pra quem checou na primeira hora. **JobRadar** é um sistema de monitoramento contínuo que substitui essa checagem manual: varre **8 fontes** de 3 em 3 horas, das 8h à meia-noite, filtra por cargo/cidade/mercado/idioma com três níveis de confiança, pontua cada vaga por relevância e notifica no Telegram — rodando de graça, sem servidor próprio, 24 horas por dia.
 
 ## 📄 Resumo executivo
 
@@ -62,8 +62,9 @@ Vaga de alta relevância chega na hora, com motivo da aprovação, nível e link
 | Etapa | O que faz |
 |---|---|
 | **Busca** | Varre as fontes em paralelo, com rodízio de termos pra controlar custo por ciclo |
-| **Filtra** | Cargo (forte / ambíguo + qualificador / ferramenta + cargo), cidade ou mercado remoto, idioma |
-| **Pontua** | Score 0–10 por vaga: cargo, senioridade, local/distância, afinidade com o currículo e barreiras (requisitos que o candidato não atende) — os dois últimos lêem a descrição do anúncio, não só o título |
+| **Filtra** | Cargo (forte / ambíguo + qualificador / ferramenta + cargo), cidade ou mercado remoto, idioma; barra trainee, sênior/especialista/liderança, ERP/sistemas, QA e automação industrial |
+| **Pontua** | Score 0–10 por vaga: cargo, senioridade, local/distância, afinidade com o currículo e barreiras (requisitos que o candidato não atende). Abaixo de 6, a vaga fica fora da lista |
+| **Avalia (IA)** | Vaga nova com descrição recebe do Claude uma nota de encaixe com o currículo, o motivo em uma linha e as palavras da vaga que faltam no currículo — opcional, liga com os secrets `ANTHROPIC_API_KEY` e `CURRICULO` |
 | **Deduplica** | Por link e por empresa+título, pra pegar a mesma vaga republicada em fonte diferente |
 | **Notifica** | Alta relevância na hora; o resto num resumo diário ranqueado, melhor vaga no topo |
 | **Exporta** | Cada vaga aprovada vira uma linha no Google Sheets, via Apps Script publicado como web app — canal extra e best-effort: planilha fora do ar nunca impede notificação |
@@ -71,11 +72,11 @@ Vaga de alta relevância chega na hora, com motivo da aprovação, nível e link
 
 ## 🏗️ Arquitetura técnica
 
-- **Filtro em 3 níveis de confiança:** cargo inequívoco passa sozinho (ex: "Product Owner"); cargo ambíguo (ex: "Trainee", "Business Analyst") só conta com qualificador de domínio junto no título (produto, tecnologia, dados...); ferramenta/método (ex: "Scrum") só conta com palavra de cargo junto — nada aprova por palavra-chave solta.
+- **Filtro em 3 níveis de confiança:** cargo inequívoco passa sozinho (ex: "Product Owner"); cargo ambíguo (ex: "Business Analyst", "Product Manager") só conta com qualificador de domínio junto no título (produto, tecnologia, dados...); ferramenta/método (ex: "Scrum") só conta com palavra de cargo junto — nada aprova por palavra-chave solta.
 - **Score de relevância sem ML:** 5 eixos (cargo, senioridade, local, afinidade, barreira), calibrados contra vagas reais — não chutados. Afinidade e barreira comparam o que a vaga PEDE com o que o candidato TEM, lendo a descrição completa do anúncio.
 - **Zero infraestrutura:** GitHub Actions como motor de cron, SQLite como banco — versionado no próprio Git, o histórico de vagas já vistas *é* o commit.
 - **Resiliente:** nunca marca vaga como "vista" sem confirmar que a notificação saiu; alerta automático se metade das fontes falhar num ciclo; heartbeat diário confirmando que o robô ainda está de pé.
-- **208 testes automatizados em CI:** cada caso documenta um bug real já corrigido nesta base — não é cenário hipotético, é regressão registrada.
+- **243 testes automatizados em CI:** cada caso documenta um bug real já corrigido nesta base — não é cenário hipotético, é regressão registrada.
 
 ## 📁 Estrutura do repositório
 
@@ -94,7 +95,7 @@ obradar/
 ├── scrapers/ ← um módulo por fonte (LinkedIn, Gupy, Indeed...)
 ├── utils/
 │ └── filtro.py
-├── tests/ ← 208 casos, roda em CI a cada push
+├── tests/ ← 243 casos, roda em CI a cada push
 ├── data/
 │ └── jobs.db ← banco versionado (histórico de dedup)
 └── .github/workflows/
@@ -111,7 +112,7 @@ pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-Criar `.env` na raiz com `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` (via [@BotFather](https://t.me/BotFather)), depois:
+Criar `.env` na raiz com `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` (via [@BotFather](https://t.me/BotFather)). Opcional: `ANTHROPIC_API_KEY` e o currículo em `curriculo.txt` (gitignored) ou na variável `CURRICULO`, pra nota de encaixe por IA. Depois:
 
 ```bash
 python main.py --perfil brasil internacional --once
@@ -123,7 +124,7 @@ python main.py --perfil brasil internacional --once
 pytest tests/ -v
 ```
 
-208 casos parametrizados, cobrindo a camada de filtro, o parsing de callback do Telegram e o relatório de precisão — todos rodando automaticamente a cada push via GitHub Actions.
+243 casos parametrizados, cobrindo a camada de filtro, a nota por IA (sem chamar a API), o parsing de callback do Telegram e o relatório de precisão — todos rodando automaticamente a cada push via GitHub Actions.
 
 ---
 

@@ -11,6 +11,8 @@ from config import (
     FONTES_COM_DESCRICAO,
     INTERVALO_MINUTOS,
     LIMIAR_DIGEST_IMEDIATO,
+    MAX_AVALIACOES_IA_POR_CICLO,
+    NOTA_MINIMA,
 )
 from database.database import (
     BancoVazioSuspeito,
@@ -30,6 +32,7 @@ from notifier.telegram import (
     processar_feedback_pendente,
 )
 from exporters.sheets import exportar_vaga
+from ia.encaixe import aplicar_encaixe, deve_avaliar, ia_disponivel
 from job import _normalizar
 from scrapers.descricao_gupy import buscar_descricao as descricao_gupy, buscar_endereco, buscar_prazo
 from scrapers.descricao_solides import buscar_descricao as descricao_solides
@@ -105,6 +108,48 @@ def _enriquecer_vaga(vaga) -> None:
         vaga.prazo_inscricao = buscar_prazo(vaga.link)
 
     vaga.distancia_km = _medir_distancia(vaga)
+
+
+def _abaixo_da_nota_minima(vaga, perfil: Perfil, exploratoria: bool = False) -> bool:
+    """Vaga nova abaixo de NOTA_MINIMA: salva como vista (pra não ser
+    reavaliada — e reenriquecida — todo ciclo), sem notificar nem exportar.
+    Ver NOTA_MINIMA em config.py pro número que justifica o corte."""
+    if vaga.relevancia >= NOTA_MINIMA:
+        return False
+    salvar_vaga(vaga, perfil_chave=perfil.chave, exploratoria=exploratoria)
+    logger.info(
+        f"[{perfil.nome}] Abaixo da nota mínima ({vaga.relevancia}/10 < {NOTA_MINIMA}), "
+        f"fora da lista: {vaga.titulo} - {vaga.empresa}"
+    )
+    return True
+
+
+class _OrcamentoIA:
+    """Conta as chamadas à IA no ciclo (ver MAX_AVALIACOES_IA_POR_CICLO)."""
+
+    def __init__(self, limite: int):
+        self.restantes = limite if ia_disponivel() else 0
+
+    def avaliar(self, vaga, perfil: Perfil) -> None:
+        # Só vaga com descrição gasta chamada (e orçamento) — ver
+        # deve_avaliar em ia/encaixe.py.
+        if self.restantes <= 0 or not deve_avaliar(vaga):
+            return
+        self.restantes -= 1
+        if aplicar_encaixe(vaga):
+            logger.info(
+                f"[{perfil.nome}] Nota IA {vaga.nota_ia}/10 (título {vaga.relevancia}/10): "
+                f"{vaga.titulo} - {vaga.empresa}"
+            )
+
+
+def _e_imediata(vaga) -> bool:
+    """Notificação na hora: nota final (IA quando houver, senão título) no
+    limiar e vaga não antiga. MEDIDO: vaga com Job.publicacao_antiga
+    (publicado_em "há X meses/anos") nunca vai pra notificação imediata,
+    mesmo com nota alta — nota mede "bate com o que você procura", não "é
+    recente". Não é descartada, só vai pro digest em lote."""
+    return vaga.nota_final >= LIMIAR_DIGEST_IMEDIATO and not vaga.publicacao_antiga
 
 
 # O projeto inteiro trabalha em UTC (o runner do GitHub Actions roda em
@@ -312,6 +357,7 @@ def ciclo_de_busca(perfil: Perfil):
         f"{len(perfil.termos_busca)} — {', '.join(termos_do_ciclo)}"
     )
     scrapers = _construir_scrapers(perfil, termos_do_ciclo)
+    orcamento_ia = _OrcamentoIA(MAX_AVALIACOES_IA_POR_CICLO)
 
     # A parte lenta (abrir navegador, navegar, esperar seletor) roda em
     # paralelo aqui. Tudo que segue (filtrar, checar dedup, notificar,
@@ -366,7 +412,13 @@ def ciclo_de_busca(perfil: Perfil):
                 if ja_vista(vaga):
                     continue
 
-                # Item 08: só notifica na hora quando a relevância passa do
+                # Corte da NOTA_MINIMA antes de tudo (inclusive da IA): o
+                # que fica abaixo não vai pra lista, então não vale chamada.
+                if _abaixo_da_nota_minima(vaga, perfil):
+                    continue
+                orcamento_ia.avaliar(vaga, perfil)
+
+                # Item 08: só notifica na hora quando a nota passa do
                 # limiar (ver LIMIAR_DIGEST_IMEDIATO em config.py) — abaixo
                 # disso, vai pra fila do digest diário sem mensagem
                 # individual (ver _enviar_digest_diario). Fila é salvar com
@@ -374,17 +426,7 @@ def ciclo_de_busca(perfil: Perfil):
                 # falhar" nesse caminho (a mensagem só sai no digest, depois),
                 # então salvar direto não arrisca perder a vaga do jeito que
                 # salvar ANTES de notificar arriscava no caminho imediato.
-                #
-                # MEDIDO: vaga com Job.publicacao_antiga (publicado_em "há X
-                # meses/anos" — ver job.py) nunca vai pra notificação
-                # imediata, mesmo com relevância alta — score mede "bate com
-                # o que você procura", não "é recente". Site com pouco
-                # volume pra um termo deixa vaga de meses atrás na página
-                # visível (confirmado ao vivo: Sólides ordena por data, mas
-                # sem volume novo suficiente a antiga não sai da 1ª página).
-                # Não é descartada (mesma vaga ainda pode estar aberta) — só
-                # sai do caminho "🚨 urgente" e vai pro digest em lote.
-                imediata = vaga.relevancia >= LIMIAR_DIGEST_IMEDIATO and not vaga.publicacao_antiga
+                imediata = _e_imediata(vaga)
                 if imediata:
                     # Notifica ANTES de salvar. Se salvasse primeiro e o
                     # Telegram falhasse, a vaga ficava marcada como "vista"
@@ -401,7 +443,7 @@ def ciclo_de_busca(perfil: Perfil):
                     logger.info(f"[{perfil.nome}] Nova vaga: {vaga.titulo} - {vaga.empresa}")
                 else:
                     salvar_vaga(vaga, perfil_chave=perfil.chave, digest_pendente=True)
-                    motivo_digest = "vaga antiga" if vaga.publicacao_antiga else f"relevância {vaga.relevancia}/10"
+                    motivo_digest = "vaga antiga" if vaga.publicacao_antiga else f"nota {vaga.nota_final}/10"
                     logger.info(
                         f"[{perfil.nome}] Nova vaga (digest, {motivo_digest}): "
                         f"{vaga.titulo} - {vaga.empresa}"
@@ -427,8 +469,11 @@ def ciclo_de_busca(perfil: Perfil):
                 if ja_vista(vaga):
                     continue
 
-                # Mesma regra de vaga antiga do loop acima.
-                imediata = vaga.relevancia >= LIMIAR_DIGEST_IMEDIATO and not vaga.publicacao_antiga
+                # Mesmas regras do loop acima (nota mínima, IA, imediata).
+                if _abaixo_da_nota_minima(vaga, perfil, exploratoria=True):
+                    continue
+                orcamento_ia.avaliar(vaga, perfil)
+                imediata = _e_imediata(vaga)
                 if imediata:
                     if not notificar_vaga_exploratoria(vaga):
                         logger.warning(
@@ -443,7 +488,7 @@ def ciclo_de_busca(perfil: Perfil):
                     )
                 else:
                     salvar_vaga(vaga, perfil_chave=perfil.chave, digest_pendente=True, exploratoria=True)
-                    motivo_digest = "vaga antiga" if vaga.publicacao_antiga else f"relevância {vaga.relevancia}/10"
+                    motivo_digest = "vaga antiga" if vaga.publicacao_antiga else f"nota {vaga.nota_final}/10"
                     logger.info(
                         f"[{perfil.nome}] Nova vaga exploratória (digest, {motivo_digest}): "
                         f"{vaga.titulo} - {vaga.empresa}"
