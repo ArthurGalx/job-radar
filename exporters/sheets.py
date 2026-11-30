@@ -47,12 +47,6 @@ COLUNAS = [
     "senioridade",
     "relevancia",
     "motivo",
-    # Avaliação do Claude (ver ia/encaixe.py) — vazia quando a etapa não
-    # rodou (sem chave, sem descrição). Coluna nova é criada no fim da
-    # planilha pelo Apps Script, sem mexer nas colunas do usuário.
-    "nota_ia",
-    "motivo_ia",
-    "palavras_faltantes",
     "fonte",
     "publicado_em",
     # Data-limite de inscrição em ISO (ordena na planilha; ver
@@ -116,9 +110,6 @@ def montar_linha(
         "senioridade": job.senioridade,
         "relevancia": job.relevancia,
         "motivo": motivo,
-        "nota_ia": "" if job.nota_ia is None else job.nota_ia,
-        "motivo_ia": job.motivo_ia,
-        "palavras_faltantes": ", ".join(job.palavras_faltantes or []),
         "fonte": job.site,
         "publicado_em": job.publicado_em,
         "prazo_inscricao": job.prazo_inscricao,

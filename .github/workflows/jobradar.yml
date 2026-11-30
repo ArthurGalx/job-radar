@@ -73,12 +73,6 @@ jobs:
           # export desligado, ciclo roda igual — não é pré-requisito.
           SHEETS_WEBHOOK_URL: ${{ secrets.SHEETS_WEBHOOK_URL }}
           SHEETS_TOKEN: ${{ secrets.SHEETS_TOKEN }}
-          # Nota de encaixe por IA (ver ia/encaixe.py). Os dois secrets são
-          # opcionais: faltando qualquer um, a etapa é pulada e o ciclo usa
-          # só a nota de título. CURRICULO é o texto do currículo — fica em
-          # secret porque tem dado pessoal e o repositório é versionado.
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          CURRICULO: ${{ secrets.CURRICULO }}
           # Via env, não interpolado direto no `run` abaixo: expressão do
           # GitHub dentro do script vira injeção de comando se o valor não
           # for confiável. `type: choice` já limita as opções, mas o padrão

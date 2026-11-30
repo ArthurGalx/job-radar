@@ -435,8 +435,7 @@ INTERVALO_MINUTOS = int(os.getenv("INTERVALO_MINUTOS", 180))
 #
 # Subiu pra 7 junto com NOTA_MINIMA = 6 (abaixo): com a nota mínima em 6,
 # limiar imediato também em 6 mandaria TUDO pra notificação na hora e o
-# digest ficaria vazio. Quando a nota da IA existe (ver ia/encaixe.py), é
-# ela que decide imediata vs. digest, não esta nota de título.
+# digest ficaria vazio.
 LIMIAR_DIGEST_IMEDIATO = 7
 
 # Nota mínima pra vaga entrar na lista (Telegram + planilha). MEDIDO na
@@ -652,29 +651,5 @@ IDIOMAS_NAO_FALADOS = [
 # rende. Vaga de lá fica sem afinidade, o que é limitação conhecida do
 # eixo, não julgamento sobre a vaga.
 FONTES_COM_DESCRICAO = {"Gupy", "Solides"}
-
-# Nota de encaixe por IA (ver ia/encaixe.py): o Claude lê o currículo e a
-# descrição da vaga e devolve nota 0-10, uma linha de motivo e as palavras
-# da vaga que faltam no currículo. Só roda em vaga NOVA, com descrição, que
-# já passou em todos os filtros e na NOTA_MINIMA — é o que mantém o custo
-# em poucas chamadas por ciclo.
-#
-# Tudo opcional: sem chave ou sem currículo, a etapa é pulada e o radar
-# segue com a nota de título, como antes. Chave e currículo vêm de
-# secret/.env (o repositório é versionado; currículo tem dado pessoal).
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-MODELO_IA = os.getenv("MODELO_IA", "claude-opus-5-5")
-# Texto do currículo: secret CURRICULO no GitHub Actions, ou arquivo local
-# curriculo.txt na raiz (gitignored) pra rodar na máquina.
-CURRICULO_PATH = os.path.join(os.path.dirname(__file__), "curriculo.txt")
-CURRICULO = os.getenv("CURRICULO", "")
-# Descrição curta demais (só o título repetido, "ver no site") não dá base
-# pra nota — não vale a chamada.
-MIN_CHARS_DESCRICAO_IA = 200
-# Teto de chamadas por ciclo, por perfil. Rede de segurança pro primeiro
-# ciclo depois de ligar a etapa (ou de mudar filtro), quando muita vaga
-# chega como "nova" de uma vez — passou do teto, a vaga segue só com a
-# nota de título.
-MAX_AVALIACOES_IA_POR_CICLO = 40
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "data", "jobs.db")

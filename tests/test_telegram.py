@@ -11,8 +11,7 @@ nenhum.
 
 import pytest
 
-from job import Job
-from notifier.telegram import _linhas_ia, _parsear_callback_data, _teclado_feedback
+from notifier.telegram import _parsear_callback_data, _teclado_feedback
 
 _ID_EXEMPLO = "d41d8cd98f00b204e9800998ecf8427e"  # md5 de exemplo, 32 chars
 
@@ -68,23 +67,3 @@ def test_ida_e_volta_teclado_para_parser():
     assert _parsear_callback_data(botao_positivo["callback_data"]) == (_ID_EXEMPLO, "positivo")
     assert _parsear_callback_data(botao_negativo["callback_data"]) == (_ID_EXEMPLO, "negativo")
 
-
-def _job():
-    return Job(titulo="Product Owner", empresa="X", local="São Paulo", link="https://teste.invalido/1", site="Gupy")
-
-
-def test_sem_nota_ia_nao_mostra_linha():
-    assert _linhas_ia(_job()) == ""
-
-
-def test_linha_ia_escapa_html():
-    """Motivo vem de texto gerado a partir do anúncio; um "<" solto faria o
-    Telegram (parse_mode=HTML) recusar a mensagem inteira."""
-    job = _job()
-    job.nota_ia = 7
-    job.motivo_ia = "Pede <SQL> & APIs"
-    job.palavras_faltantes = ["C#", "<b>Jira</b>"]
-    texto = _linhas_ia(job)
-    assert "7/10" in texto
-    assert "&lt;SQL&gt; &amp; APIs" in texto
-    assert "&lt;b&gt;Jira&lt;/b&gt;" in texto

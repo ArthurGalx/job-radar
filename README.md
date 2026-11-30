@@ -9,7 +9,7 @@
 ![Playwright](https://img.shields.io/badge/Playwright-Scraping-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-Banco%20versionado-07405E?style=for-the-badge&logo=sqlite&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-Cron-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
-![Tests](https://img.shields.io/badge/testes-243%20passing-success?style=for-the-badge)
+![Tests](https://img.shields.io/badge/testes-225%20passing-success?style=for-the-badge)
 ![Status](https://img.shields.io/badge/status-em%20produção-success?style=for-the-badge)
 
 **Autora:** Liliam Kezia Oliveira Souza
@@ -64,7 +64,6 @@ Vaga de alta relevância chega na hora, com motivo da aprovação, nível e link
 | **Busca** | Varre as fontes em paralelo, com rodízio de termos pra controlar custo por ciclo |
 | **Filtra** | Cargo (forte / ambíguo + qualificador / ferramenta + cargo), cidade ou mercado remoto, idioma; barra sênior/especialista/liderança, ERP/sistemas, QA e automação industrial |
 | **Pontua** | Score 0–10 por vaga: cargo, senioridade, local/distância, afinidade com o currículo e barreiras (requisitos que o candidato não atende). Abaixo de 6, a vaga fica fora da lista |
-| **Avalia (IA)** | Vaga nova com descrição recebe do Claude uma nota de encaixe com o currículo, o motivo em uma linha e as palavras da vaga que faltam no currículo — opcional, liga com os secrets `ANTHROPIC_API_KEY` e `CURRICULO` |
 | **Deduplica** | Por link e por empresa+título, pra pegar a mesma vaga republicada em fonte diferente |
 | **Notifica** | Alta relevância na hora; o resto num resumo diário ranqueado, melhor vaga no topo |
 | **Exporta** | Cada vaga aprovada vira uma linha no Google Sheets, via Apps Script publicado como web app — canal extra e best-effort: planilha fora do ar nunca impede notificação |
@@ -76,7 +75,7 @@ Vaga de alta relevância chega na hora, com motivo da aprovação, nível e link
 - **Score de relevância sem ML:** 5 eixos (cargo, senioridade, local, afinidade, barreira), calibrados contra vagas reais — não chutados. Afinidade e barreira comparam o que a vaga PEDE com o que o candidato TEM, lendo a descrição completa do anúncio.
 - **Zero infraestrutura:** GitHub Actions como motor de cron, SQLite como banco — versionado no próprio Git, o histórico de vagas já vistas *é* o commit.
 - **Resiliente:** nunca marca vaga como "vista" sem confirmar que a notificação saiu; alerta automático se metade das fontes falhar num ciclo; heartbeat diário confirmando que o robô ainda está de pé.
-- **243 testes automatizados em CI:** cada caso documenta um bug real já corrigido nesta base — não é cenário hipotético, é regressão registrada.
+- **225 testes automatizados em CI:** cada caso documenta um bug real já corrigido nesta base — não é cenário hipotético, é regressão registrada.
 
 ## 📁 Estrutura do repositório
 
@@ -95,7 +94,7 @@ obradar/
 ├── scrapers/ ← um módulo por fonte (LinkedIn, Gupy, Indeed...)
 ├── utils/
 │ └── filtro.py
-├── tests/ ← 243 casos, roda em CI a cada push
+├── tests/ ← 225 casos, roda em CI a cada push
 ├── data/
 │ └── jobs.db ← banco versionado (histórico de dedup)
 └── .github/workflows/
@@ -112,7 +111,7 @@ pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-Criar `.env` na raiz com `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` (via [@BotFather](https://t.me/BotFather)). Opcional: `ANTHROPIC_API_KEY` e o currículo em `curriculo.txt` (gitignored) ou na variável `CURRICULO`, pra nota de encaixe por IA. Depois:
+Criar `.env` na raiz com `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` (via [@BotFather](https://t.me/BotFather)). Depois:
 
 ```bash
 python main.py --perfil brasil internacional --once
@@ -124,7 +123,7 @@ python main.py --perfil brasil internacional --once
 pytest tests/ -v
 ```
 
-243 casos parametrizados, cobrindo a camada de filtro, a nota por IA (sem chamar a API), o parsing de callback do Telegram e o relatório de precisão — todos rodando automaticamente a cada push via GitHub Actions.
+225 casos parametrizados, cobrindo a camada de filtro, o parsing de callback do Telegram e o relatório de precisão — todos rodando automaticamente a cada push via GitHub Actions.
 
 ---
 

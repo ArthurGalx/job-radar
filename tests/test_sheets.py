@@ -109,22 +109,6 @@ def test_exportar_envia_payload_esperado(monkeypatch):
     assert capturado["json"]["linha"]["link"] == "https://teste.invalido/vaga/1"
 
 
-def test_colunas_da_ia_vazias_quando_nao_rodou():
-    linha = montar_linha(_job(), "Brasil", "imediata", "Cargo forte")
-    assert linha["nota_ia"] == ""
-    assert linha["motivo_ia"] == ""
-    assert linha["palavras_faltantes"] == ""
-
-
-def test_colunas_da_ia_preenchidas():
-    job = _job()
-    job.nota_ia = 8
-    job.motivo_ia = "Bate com automação."
-    job.palavras_faltantes = ["Jira", "SQL"]
-    linha = montar_linha(job, "Brasil", "imediata", "Cargo forte")
-    assert (linha["nota_ia"], linha["motivo_ia"], linha["palavras_faltantes"]) == (8, "Bate com automação.", "Jira, SQL")
-
-
 def test_robo_nao_escreve_etapa_nem_fazer_prova():
     """etapa/data_inscricao/"Fazer prova" são colunas do usuário."""
     for coluna in ("etapa", "data_inscricao", "Fazer prova"):

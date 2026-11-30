@@ -254,9 +254,7 @@ def salvar_vaga(job, perfil_chave: str = "", digest_pendente: bool = False, expl
             (
                 job.id, job.titulo, job.empresa, job.local, job.link, job.site,
                 job.chave_secundaria, job.publicado_em, job.modalidade,
-                # Nota final (IA quando houver, senão a de título): é por
-                # ela que o digest ordena (ver obter_vagas_pendentes_digest).
-                job.nota_final, perfil_chave, int(digest_pendente), int(exploratoria), "nova",
+                job.relevancia, perfil_chave, int(digest_pendente), int(exploratoria), "nova",
             ),
         )
 

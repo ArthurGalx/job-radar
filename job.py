@@ -987,21 +987,6 @@ class Job:
     # pontuar_relevancia precisa continuar sendo função pura — é o que
     # mantém o score testável sem tocar em serviço nenhum.
     distancia_km: float | None = None
-    # Avaliação de encaixe feita pelo Claude (ver ia/encaixe.py): nota 0-10
-    # lendo currículo + descrição, uma linha de motivo e as palavras da
-    # vaga que faltam no currículo. None/"" quando a etapa não rodou (sem
-    # chave, sem descrição, vaga abaixo da NOTA_MINIMA ou falha da API) —
-    # aí vale só `relevancia`, a nota de título.
-    nota_ia: int | None = None
-    motivo_ia: str = ""
-    palavras_faltantes: list[str] | None = None
-
-    @property
-    def nota_final(self) -> int:
-        """A nota que decide notificação imediata vs. digest: a da IA
-        quando existe (leu a descrição inteira contra o currículo), senão a
-        de título."""
-        return self.nota_ia if self.nota_ia is not None else self.relevancia
 
     def __post_init__(self):
         """Sobrepõe modalidade="Remoto" quando o TÍTULO contradiz (Híbrido/
