@@ -94,59 +94,20 @@ QUALIFICADORES_DOMINIO_INTL = [
 # +sinal de mercado (LATAM, Spanish Market). Não faz sentido buscar só
 # "data analyst" sozinho aqui — isso é o mundo inteiro sem filtro nenhum de
 # idioma, a maioria fora do nosso alcance.
+# REESCRITA (nov/2026): a lista mirava remoto global ("remote product
+# owner latam", "portuguese speaker"...) e rendeu 12 vagas e nenhuma
+# inscrição. O perfil passou a mirar PO/PM presencial ou híbrido em Lisboa
+# e no Porto — a busca já roda com location=Portugal (LOCATIONS_INTL), então
+# basta o cargo; a cidade é conferida depois por CIDADES_INTL.
 TERMOS_BUSCA_INTL = [
-    "product owner portuguese speaker",
-    "product manager portuguese speaker",
-    "bilingual product owner portuguese",
-    "english speaking product owner",
-    "remote product owner latam",
-    "remote product manager latam",
-    "remote product manager latin america",
-    "product owner brazil remote",
-    "product manager brazil remote",
-    "associate product manager remote",
-    "junior product manager remote",
-    "product owner remoto",
-    # MEDIDO ao vivo: vaga real ("Business Analyst (Colombia) - Remote",
-    # Connect Tech+Talent) aparece em location=Colombia&f_WT=2 pro termo
-    # bare "business analyst" — testei "spanish speaker", "business
-    # intelligence spanish speaker", "remote data analyst latin america" e
-    # "latam" contra a mesma vaga, location e filtro remoto: nenhum achou
-    # (o anúncio não repete nenhuma dessas frases). O comentário original
-    # lá em cima ("não faz sentido buscar só o cargo sozinho, é o mundo
-    # inteiro sem idioma") não vale AQUI: todo termo desta lista já roda
-    # escopado por país (LOCATIONS_INTL) + remoto (f_WT=2) — nunca é busca
-    # global. E o filtro de idioma pós-busca (RegrasFiltro.idiomas_exigidos)
-    # só entra em jogo quando a vaga NÃO declara mercado nenhum no texto —
-    # quando o local já é um país aceito (ex: Colômbia), o PAÍS é o sinal,
-    # dispensa achar "spanish"/"portuguese" no título (mesma regra que já
-    # vale pro resto do filtro, ver job.py). Termo de cargo puro, escopado
-    # por país aceito, é seguro e fecha o vazamento: KEYWORDS_INTL aprova o
-    # cargo, mas ele nunca era BUSCADO sozinho — só entrava por acidente,
-    # dentro de uma frase combinada. ("data analyst"/"business intelligence"
-    # saíram junto com a virada de escopo; "business analyst" fica, é o
-    # cargo adjacente que sobrou.)
-    "business analyst",
     "product owner",
     "product manager",
-    # Termos "soltos" (idioma/mercado sem cargo emparelhado na própria
-    # busca) — diferente dos de cima, que sempre combinam cargo+idioma numa
-    # frase só. MEDIDO: zero ocorrência de "Spanish"/"Español"/"LATAM" como
-    # termo próprio no projeto — toda vaga que anuncia a vaga com o idioma
-    # em destaque ("Spanish Speaker — Product Role", "LATAM Remote Team") e
-    # não bate exatamente numa das frases combinadas acima ficava invisível
-    # pra busca. Não é o mesmo risco do comentário lá em cima (buscar só o
-    # cargo sozinho, sem NENHUM filtro de idioma) — aqui é o oposto, idioma
-    # sem cargo na busca, e o cargo continua sendo exigido depois por
-    # KEYWORDS_INTL antes de qualquer notificação.
-    #
-    # Os termos em espanhol ("spanish speaker", "spanish market"...) saíram:
-    # o usuário fala português e inglês, e buscar por espanhol era pedir
-    # exatamente a vaga que ele não pode aceitar. "latam" fica — a região
-    # inclui o Brasil e boa parte das vagas remotas de lá é em inglês.
-    "portuguese speaker",
-    "portuguese speaking",
-    "latam",
+    "associate product manager",
+    "product analyst",
+    "product owner junior",
+    "product manager junior",
+    "gestor de produto",
+    "dono do produto",
 ]
 
 # MEDIDO: filtro de cargo (KEYWORDS_INTL) nunca checou idioma — a exigência
@@ -238,19 +199,10 @@ TERMOS_POR_CICLO_INTL = 10
 # WeWorkRemotely (agregador global de vaga remota, ver perfis.py) e pelos
 # termos com "latam"/"brazil remote", que não dependem de location.
 LOCATIONS_INTL = [
-    # Ordem = prioridade declarada pelo usuário: prefere EUA e Inglaterra a
-    # Portugal. O LinkedIn busca location por location, então a ordem
-    # também decide quem entra primeiro quando o ciclo é interrompido.
-    #
-    # EUA e Reino Unido tinham sido REMOVIDOS pela autora original porque
-    # "a maioria das vagas pede inglês fluente" — o que era problema pra
-    # ela e não é pra este usuário (inglês avançado). O que continua
-    # valendo é o filtro de MERCADO: vaga "Remote - US only" segue sendo
-    # rejeitada, porque morar no Brasil não muda com o idioma. O que entra
-    # de lá é vaga globalmente remota ou que aceita LATAM/Brasil
-    # explicitamente.
-    "United States",
-    "United Kingdom",
+    # Só Portugal (nov/2026): o perfil virou PO/PM em Lisboa e no Porto.
+    # "Portugal" é o nome já testado ao vivo no endpoint do LinkedIn; a
+    # cidade é filtrada depois, em CIDADES_INTL, em vez de arriscar um
+    # location de cidade ("Lisbon, Portugal") nunca testado.
     "Portugal",
 ]
 
@@ -265,7 +217,15 @@ LOCATIONS_INTL = [
 # literalmente. Não é uma regra "excluir Portugal" — é a lógica de
 # whitelist só admitir o que está na lista, o que dá no mesmo na prática.
 #
-CIDADES_INTL = ["Remote", "Remoto"]
+# Virou allowlist de CIDADE (nov/2026): Grande Lisboa e Grande Porto, em
+# português e inglês (o card do LinkedIn costuma vir "Lisbon, Lisbon,
+# Portugal"). Sem "Remote"/"Remoto" de propósito — remoto global era o que
+# não rendia. Vaga remota que o anúncio ancora em Lisboa/Porto continua
+# passando, porque a cidade aparece no local.
+CIDADES_INTL = [
+    "Lisboa", "Lisbon", "Oeiras", "Amadora", "Sintra", "Cascais", "Almada",
+    "Porto", "Oporto", "Matosinhos", "Vila Nova de Gaia", "Maia",
+]
 
 # Ver MERCADOS_REMOTO_ACEITOS em config.py e Job.escopo_remoto/
 # extrair_escopo_remoto em job.py. Duas listas com propósito DIFERENTE,
@@ -284,29 +244,11 @@ CIDADES_INTL = ["Remote", "Remoto"]
 # only"/"Remote — India"/"Remote — Vietnam" segue sendo rejeitada, agora
 # inclusive quando o país não está no dicionário de job.py (ver
 # MEDIDO em _mercado_correspondente).
-MERCADOS_REMOTO_ACEITOS_INTL = [
-    # Só mercado onde a vaga é em português ou em inglês. Os países
-    # hispanofalantes saíram junto com a virada do perfil pra "inglês ou
-    # português" — vaga "Remote - Mexico"/"Remote - Chile" é anúncio do
-    # mercado local, em espanhol, que o usuário não fala.
-    "Portugal",
-    # Lusófonos: mesma língua, e o anúncio vem em português.
-    "Angola",
-    "Moçambique",
-    "Cabo Verde",
-    # "LATAM" fica porque é guarda-chuva que inclui o Brasil, e vaga remota
-    # anunciada pra região inteira costuma ser de empresa que opera em
-    # inglês — diferente de vaga de um país hispanofalante específico.
-    "LATAM",
-    # EUA e Reino Unido ENTRAM a pedido explícito do usuário, que quer ver
-    # essas vagas. Eles estavam fora de propósito: "Remote — US only" é
-    # vaga que exige autorização de trabalho local, e morar no Brasil não
-    # muda com o idioma. Continuam sendo a aposta mais incerta da lista —
-    # boa parte vai ser inalcançável sem visto —, mas quem decide o que
-    # vale tentar é ele, não o filtro. Tirar de novo é apagar duas linhas.
-    "Estados Unidos",
-    "Reino Unido",
-]
+# Só Portugal (nov/2026), junto com a virada do perfil pra Lisboa/Porto.
+# Na prática quase não entra em jogo: sem "Remote" em CIDADES_INTL, o gate
+# de mercado remoto nem roda (ver Job._avaliar) — fica coerente pra caso
+# remoto volte a ser aceito.
+MERCADOS_REMOTO_ACEITOS_INTL = ["Portugal"]
 
 # Eixo separado pra isso, controlado por ATIVAR_EIXO_IBERICO — dá pra
 # desligar sem mexer no resto do pipeline internacional (nem em
@@ -343,9 +285,6 @@ ATIVAR_EIXO_IBERICO = False
 # bloquear acesso automatizado (principalmente de IP de nuvem/datacenter),
 # mesmo funcionando em teste manual.
 DOMINIOS_INDEED_INTL = {
-    # Mesma prioridade do LOCATIONS_INTL acima. Domínio de país
-    # hispanofalante saiu: devolve vaga do mercado local, em espanhol.
-    "Estados Unidos": "www.indeed.com",
-    "Reino Unido": "uk.indeed.com",
+    # Só Portugal, mesma virada do LOCATIONS_INTL.
     "Portugal": "pt.indeed.com",
 }

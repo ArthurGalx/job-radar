@@ -30,6 +30,8 @@ from config import (
     ATIVAR_EIXO_IBERICO_BR,
     MERCADOS_REMOTO_ACEITOS,
     IDIOMAS_NAO_FALADOS,
+    NIVEIS_EXCLUIDOS,
+    TERMOS_EXCLUIDOS_TITULO,
     SETORES_RESTRITOS,
     EMPRESAS_SETOR_RESTRITO,
     EMPRESAS_ATS,
@@ -51,16 +53,13 @@ from config_intl import (
 )
 from job import RegrasFiltro
 from scrapers.ats import AtsScraper
-from scrapers.catho import CathoScraper
 from scrapers.geekhunter import GeekHunterScraper
 from scrapers.gupy import GupyScraper
 from scrapers.indeed import IndeedScraper
-from scrapers.infojobs import InfoJobsScraper
 from scrapers.indeed_intl import IndeedIntlScraper
 from scrapers.jobs99 import Jobs99Scraper
 from scrapers.linkedin import LinkedInScraper
 from scrapers.linkedin_intl import LinkedInIntlScraper
-from scrapers.sejatrainee import SejaTraineeScraper
 from scrapers.solides import SolidesScraper
 from scrapers.weworkremotely_intl import WeWorkRemotelyIntlScraper
 
@@ -127,17 +126,17 @@ _REGRAS_BR = RegrasFiltro(
     mercados_remoto_aceitos=MERCADOS_REMOTO_ACEITOS,
     # Vaga bilíngue de mercado local existe no Brasil também ("Product
     # Owner - Francês Fluente"), então a blocklist de idioma vale nos dois
-    # perfis, não só no internacional.
-    termos_excluidos=IDIOMAS_NAO_FALADOS,
+    # perfis, não só no internacional. Somada à blocklist de título
+    # (ERP/sistemas, QA, automação industrial).
+    termos_excluidos=IDIOMAS_NAO_FALADOS + TERMOS_EXCLUIDOS_TITULO,
+    niveis_excluidos=NIVEIS_EXCLUIDOS,
     # Cláusula de não concorrência de 12 meses no contrato atual: vaga de
     # imobiliária/proptech leva desconto pesado no score, sem ser filtrada
     # (a cláusula tem prazo — ver comentário em config.py).
     setores_restritos=SETORES_RESTRITOS,
     empresas_setor_restrito=EMPRESAS_SETOR_RESTRITO,
-    # Programa de trainee não tem cidade no anúncio (ver
-    # scrapers/sejatrainee.py) — sem isso, a allowlist de São Paulo
-    # descartaria a fonte inteira.
-    aceitar_programa_nacional=True,
+    # aceitar_programa_nacional saiu junto com o Seja Trainee — era a
+    # única fonte que marcava vaga como programa nacional.
 )
 
 # Eixo secundário (Ibéria): mesma regra de cargo, cidade europeia em vez de
@@ -203,16 +202,11 @@ _SCRAPERS_BR = [
     DefinicaoScraper(GupyScraper, FREQUENCIA_ALTA),        # ~2,6% de rendimento
     DefinicaoScraper(LinkedInScraper, FREQUENCIA_ALTA),     # ~8,5% — a melhor fonte de longe
     DefinicaoScraper(SolidesScraper, FREQUENCIA_ALTA),      # ~1,1%
-    # InfoJobs: HTML renderizado no servidor (uma requisição por termo, sem
-    # navegador) e o card mais rico do projeto — traz coordenada da vaga,
-    # modalidade, faixa de experiência e resumo do anúncio. Ver
-    # scrapers/infojobs.py.
-    DefinicaoScraper(InfoJobsScraper, FREQUENCIA_ALTA),
-    # Seja Trainee: catálogo editorial da temporada de trainee, via API do
-    # WordPress. Uma requisição por ciclo, sem busca por termo.
-    DefinicaoScraper(SejaTraineeScraper, FREQUENCIA_ALTA),
+    # DESLIGADAS (nov/2026), código mantido em scrapers/:
+    # - InfoJobs e Catho: 237 vagas na planilha e nenhuma inscrição; a
+    #   Catho ainda vinha sem descrição em 110 de 110 vagas.
+    # - Seja Trainee: trainee saiu da busca a pedido do usuário.
     DefinicaoScraper(IndeedScraper, FREQUENCIA_ALTA),       # ~1,1%
-    DefinicaoScraper(CathoScraper, FREQUENCIA_BAIXA),       # <1%, timeout frequente em headless
     DefinicaoScraper(GeekHunterScraper, FREQUENCIA_BAIXA),  # <1%
     DefinicaoScraper(Jobs99Scraper, FREQUENCIA_BAIXA),      # <1%, fonte confirmada funcionando
     DefinicaoScraper(WeWorkRemotelyIntlScraper, FREQUENCIA_BAIXA),  # nova, sem medição própria
@@ -267,7 +261,10 @@ _REGRAS_INTL = RegrasFiltro(
     # costuma declarar, rejeita quando o título exige uma língua que o
     # usuário não fala. O filtro de MERCADO continua intacto — vaga que
     # declara "US only" segue barrada.
-    termos_excluidos=TERMOS_EXCLUIDOS_INTL,
+    termos_excluidos=TERMOS_EXCLUIDOS_INTL + TERMOS_EXCLUIDOS_TITULO,
+    # Mesmo corte de nível do perfil BR — zero inscrição em sênior/
+    # especialista/liderança vale pra vaga em Portugal também.
+    niveis_excluidos=NIVEIS_EXCLUIDOS,
 )
 
 # Eixo secundário (Ibéria): vaga presencial/híbrida em Portugal/Espanha,
@@ -282,15 +279,17 @@ _REGRAS_INTL_IBERIA = RegrasFiltro(
     cidades=CIDADES_EUROPA_IBERICA,
 )
 
-# As 3 fontes rodam toda vez (FREQUENCIA_ALTA) — perfil novo, sem medição de
-# rendimento por fonte ainda que justifique separar em cadência alta/baixa
-# como o perfil BR. Ajustar quando/se tiver dado real.
+# WeWorkRemotely SAIU deste perfil (nov/2026): é agregador de remoto
+# global, e o perfil passou a mirar PO/PM em Lisboa e no Porto. Continua no
+# perfil BR, onde o filtro de mercado só aceita remoto Brasil/LATAM.
 _SCRAPERS_INTL = [
     DefinicaoScraper(LinkedInIntlScraper, FREQUENCIA_ALTA, {"locations": LOCATIONS_INTL}),
     DefinicaoScraper(IndeedIntlScraper, FREQUENCIA_ALTA, {"dominios": DOMINIOS_INDEED_INTL}),
-    DefinicaoScraper(WeWorkRemotelyIntlScraper, FREQUENCIA_ALTA),
 ]
 
+# Mira PO/PM presencial ou híbrido em Lisboa e no Porto desde nov/2026
+# (era remoto global: 12 vagas, nenhuma inscrição).
+#
 # DESLIGADO no automático: o cron roda só o perfil Brasil (ver PERFIS no
 # .github/workflows/jobradar.yml). O usuário não tem autorização de
 # trabalho nos EUA nem no Reino Unido, que eram os dois mercados que ele

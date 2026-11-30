@@ -66,3 +66,4 @@ def test_ida_e_volta_teclado_para_parser():
 
     assert _parsear_callback_data(botao_positivo["callback_data"]) == (_ID_EXEMPLO, "positivo")
     assert _parsear_callback_data(botao_negativo["callback_data"]) == (_ID_EXEMPLO, "negativo")
+

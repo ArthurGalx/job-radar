@@ -107,3 +107,9 @@ def test_exportar_envia_payload_esperado(monkeypatch):
     assert capturado["json"]["token"] == "segredo"
     assert capturado["json"]["colunas"] == COLUNAS
     assert capturado["json"]["linha"]["link"] == "https://teste.invalido/vaga/1"
+
+
+def test_robo_nao_escreve_etapa_nem_fazer_prova():
+    """etapa/data_inscricao/"Fazer prova" são colunas do usuário."""
+    for coluna in ("etapa", "data_inscricao", "Fazer prova"):
+        assert coluna not in COLUNAS

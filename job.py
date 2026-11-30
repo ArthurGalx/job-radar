@@ -772,6 +772,12 @@ class RegrasFiltro:
     aceitar_programa_nacional: bool = False
     setores_restritos: list[str] | None = None
     empresas_setor_restrito: list[str] | None = None
+    # Nível (ver _detectar_senioridade) que REJEITA a vaga — blocklist
+    # como termos_excluidos, só que pelo nível classificado em vez de
+    # palavra solta. Antes Sênior/Especialista/Liderança só perdiam pontos
+    # no score; a planilha mostrou zero inscrição nesses níveis (ver
+    # NIVEIS_EXCLUIDOS em config.py). None = não barra nível nenhum.
+    niveis_excluidos: list[str] | None = None
 
 
 @dataclass
@@ -1227,6 +1233,8 @@ class Job:
         excluida = regras.termos_excluidos is not None and any(
             _contem_termo(_normalizar(t), titulo_norm) for t in regras.termos_excluidos
         )
+        if regras.niveis_excluidos and self.senioridade in regras.niveis_excluidos:
+            excluida = True
 
         return _Avaliacao(
             aprovada=bate_keyword and bate_cidade and not excluida,

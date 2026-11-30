@@ -54,8 +54,11 @@ COLUNAS = [
     # costumam ter — nas outras fica vazia.
     "prazo_inscricao",
     "link",
-    # NÃO existe coluna de acompanhamento aqui (havia uma, `situacao`,
-    # nascendo sempre como "não avaliada"). O usuário criou as dele na
+    # NÃO existe coluna de acompanhamento aqui — `etapa` e
+    # `data_inscricao` são do usuário, criadas e validadas pelo Apps Script
+    # (configurarAcompanhamento em docs/planilha_apps_script.gs). O robô
+    # não escreve nelas. Histórico: havia uma coluna `situacao`,
+    # nascendo sempre como "não avaliada". O usuário criou as dele na
     # própria planilha — "Fiz inscrição?", "Respondeu?", "Negou",
     # "Aceitou?" — que são checkbox e descrevem o funil melhor do que um
     # campo de texto livre que o robô nunca atualizava. Duas colunas pro

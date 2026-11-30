@@ -5,9 +5,21 @@ pauta educativa. E não tem cidade — programa de trainee é nacional, e a
 alocação sai durante a seleção.
 """
 
+from dataclasses import replace
+
 from job import Job
 from perfis import PERFIL_BR
 from scrapers.sejatrainee import SejaTraineeScraper
+
+# A fonte saiu do perfil BR junto com trainee (nov/2026) — PERFIL_BR não
+# tem mais "Trainee" como cargo. O scraper e o mecanismo de programa nacional
+# continuam no código pra religar fácil; estes testes conferem o mecanismo
+# com as regras que o perfil tinha quando a fonte estava ligada.
+_REGRAS_COM_TRAINEE = replace(
+    PERFIL_BR.regras,
+    keywords_forte=PERFIL_BR.regras.keywords_forte + ["Trainee", "Trainees", "Programa de Trainee"],
+    aceitar_programa_nacional=True,
+)
 
 
 def _artigo(titulo, link="https://sejatrainee.com.br/programa-x/", data="2026-08-18T10:00:00"):
@@ -48,7 +60,12 @@ def test_programa_nacional_passa_no_filtro_sem_cidade():
     descartaria 100% desta fonte."""
     vaga = _montar("Trainee Itaú 2027 abre inscrições")
     assert vaga.local == "Brasil (programa nacional)"
-    assert vaga.combina_com(PERFIL_BR.regras) is True
+    assert vaga.combina_com(_REGRAS_COM_TRAINEE) is True
+
+
+def test_trainee_generico_fora_do_perfil_br_atual():
+    """"Trainee" sozinho deixou de ser cargo no perfil BR."""
+    assert _montar("Trainee Itaú 2027 abre inscrições").combina_com(PERFIL_BR.regras) is False
 
 
 def test_vaga_comum_sem_cidade_continua_barrada():
@@ -63,7 +80,7 @@ def test_trainee_nacional_pontua_alto():
     """Cargo forte (3) + nível alvo (2) + local (2) — é o que o usuário
     quer ver no topo durante a temporada."""
     vaga = _montar("Programa de Trainee 2027 da Ambev")
-    assert vaga.pontuar_relevancia(PERFIL_BR.regras) >= 7
+    assert vaga.pontuar_relevancia(_REGRAS_COM_TRAINEE) >= 7
 
 
 # ---------------------------------------------------------------------------
@@ -130,5 +147,5 @@ def test_prazo_encerrado_nao_filtra_nem_desconta():
     vaga = _montar("Trainee Ambev 2027 abre inscrições")
     vaga.prazo_inscricao = "2020-01-01"
     assert vaga.prazo_encerrado is True
-    assert vaga.combina_com(PERFIL_BR.regras) is True
-    assert vaga.pontuar_relevancia(PERFIL_BR.regras) >= 7
+    assert vaga.combina_com(_REGRAS_COM_TRAINEE) is True
+    assert vaga.pontuar_relevancia(_REGRAS_COM_TRAINEE) >= 7

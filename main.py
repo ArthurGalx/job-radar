@@ -11,6 +11,7 @@ from config import (
     FONTES_COM_DESCRICAO,
     INTERVALO_MINUTOS,
     LIMIAR_DIGEST_IMEDIATO,
+    NOTA_MINIMA,
 )
 from database.database import (
     BancoVazioSuspeito,
@@ -105,6 +106,28 @@ def _enriquecer_vaga(vaga) -> None:
         vaga.prazo_inscricao = buscar_prazo(vaga.link)
 
     vaga.distancia_km = _medir_distancia(vaga)
+
+
+def _abaixo_da_nota_minima(vaga, perfil: Perfil, exploratoria: bool = False) -> bool:
+    """Vaga nova abaixo de NOTA_MINIMA: salva como vista (pra não ser
+    reavaliada — e reenriquecida — todo ciclo), sem notificar nem exportar.
+    Ver NOTA_MINIMA em config.py pro número que justifica o corte."""
+    if vaga.relevancia >= NOTA_MINIMA:
+        return False
+    salvar_vaga(vaga, perfil_chave=perfil.chave, exploratoria=exploratoria)
+    logger.info(
+        f"[{perfil.nome}] Abaixo da nota mínima ({vaga.relevancia}/10 < {NOTA_MINIMA}), "
+        f"fora da lista: {vaga.titulo} - {vaga.empresa}"
+    )
+    return True
+
+
+def _e_imediata(vaga) -> bool:
+    """Notificação na hora: nota no limiar e vaga não antiga. MEDIDO: vaga com Job.publicacao_antiga
+    (publicado_em "há X meses/anos") nunca vai pra notificação imediata,
+    mesmo com nota alta — nota mede "bate com o que você procura", não "é
+    recente". Não é descartada, só vai pro digest em lote."""
+    return vaga.relevancia >= LIMIAR_DIGEST_IMEDIATO and not vaga.publicacao_antiga
 
 
 # O projeto inteiro trabalha em UTC (o runner do GitHub Actions roda em
@@ -366,7 +389,11 @@ def ciclo_de_busca(perfil: Perfil):
                 if ja_vista(vaga):
                     continue
 
-                # Item 08: só notifica na hora quando a relevância passa do
+                # Corte da NOTA_MINIMA: o que fica abaixo não vai pra lista.
+                if _abaixo_da_nota_minima(vaga, perfil):
+                    continue
+
+                # Item 08: só notifica na hora quando a nota passa do
                 # limiar (ver LIMIAR_DIGEST_IMEDIATO em config.py) — abaixo
                 # disso, vai pra fila do digest diário sem mensagem
                 # individual (ver _enviar_digest_diario). Fila é salvar com
@@ -374,17 +401,7 @@ def ciclo_de_busca(perfil: Perfil):
                 # falhar" nesse caminho (a mensagem só sai no digest, depois),
                 # então salvar direto não arrisca perder a vaga do jeito que
                 # salvar ANTES de notificar arriscava no caminho imediato.
-                #
-                # MEDIDO: vaga com Job.publicacao_antiga (publicado_em "há X
-                # meses/anos" — ver job.py) nunca vai pra notificação
-                # imediata, mesmo com relevância alta — score mede "bate com
-                # o que você procura", não "é recente". Site com pouco
-                # volume pra um termo deixa vaga de meses atrás na página
-                # visível (confirmado ao vivo: Sólides ordena por data, mas
-                # sem volume novo suficiente a antiga não sai da 1ª página).
-                # Não é descartada (mesma vaga ainda pode estar aberta) — só
-                # sai do caminho "🚨 urgente" e vai pro digest em lote.
-                imediata = vaga.relevancia >= LIMIAR_DIGEST_IMEDIATO and not vaga.publicacao_antiga
+                imediata = _e_imediata(vaga)
                 if imediata:
                     # Notifica ANTES de salvar. Se salvasse primeiro e o
                     # Telegram falhasse, a vaga ficava marcada como "vista"
@@ -427,8 +444,10 @@ def ciclo_de_busca(perfil: Perfil):
                 if ja_vista(vaga):
                     continue
 
-                # Mesma regra de vaga antiga do loop acima.
-                imediata = vaga.relevancia >= LIMIAR_DIGEST_IMEDIATO and not vaga.publicacao_antiga
+                # Mesmas regras do loop acima (nota mínima, imediata).
+                if _abaixo_da_nota_minima(vaga, perfil, exploratoria=True):
+                    continue
+                imediata = _e_imediata(vaga)
                 if imediata:
                     if not notificar_vaga_exploratoria(vaga):
                         logger.warning(
