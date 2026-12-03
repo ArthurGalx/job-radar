@@ -74,6 +74,11 @@ COLUNAS = [
     # outras fica vazia. É o texto do anúncio, que o card de busca não traz
     # e sem o qual não dá pra escrever candidatura personalizada.
     "descricao",
+    # Encaixe com o currículo (ver Job.encaixe e REQUISITOS_QUE_TEM em
+    # config.py). Separado por vírgula, vazio sem descrição. "lacunas" é a
+    # que dá pra contar na planilha: qual falta trava mais candidatura.
+    "tem",
+    "lacunas",
 ]
 
 
@@ -96,6 +101,7 @@ def montar_linha(
     some no Telegram: no chat dá pra ver que chegou, não POR QUE chegou
     daquele jeito.
     """
+    tem, lacunas = job.encaixe()
     return {
         # Data em que o RADAR achou a vaga (UTC, como o resto do projeto —
         # o workflow roda em UTC). Diferente de publicado_em, que é o que a
@@ -115,6 +121,8 @@ def montar_linha(
         "prazo_inscricao": job.prazo_inscricao,
         "link": job.link,
         "descricao": descricao,
+        "tem": ", ".join(tem),
+        "lacunas": ", ".join(lacunas),
     }
 
 

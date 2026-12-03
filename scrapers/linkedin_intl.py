@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 from job import Job, _e_remoto, _normalizar, extrair_data_publicacao
 from logger import get_logger
 from scrapers.base import BaseScraper
+from scrapers.linkedin import parametro_location
 
 logger = get_logger()
 
@@ -59,7 +60,7 @@ class LinkedInIntlScraper(BaseScraper):
         logger.info(f"[LinkedIn Intl] Buscando ({tag}): {termo}")
         vagas: list[Job] = []
         termo_url = quote_plus(termo)
-        location_url = quote_plus(location)
+        location_param = parametro_location(location)
 
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -76,7 +77,7 @@ class LinkedInIntlScraper(BaseScraper):
                     filtro_wt = "&f_WT=2" if remoto else ""
                     url = (
                         "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-                        f"?keywords={termo_url}&location={location_url}{filtro_wt}&start={start}"
+                        f"?keywords={termo_url}&{location_param}{filtro_wt}&start={start}"
                     )
                     page.goto(url, timeout=60000)
                     time.sleep(2)

@@ -9,7 +9,7 @@
 ![Playwright](https://img.shields.io/badge/Playwright-Scraping-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-Banco%20versionado-07405E?style=for-the-badge&logo=sqlite&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-Cron-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
-![Tests](https://img.shields.io/badge/testes-225%20passing-success?style=for-the-badge)
+![Tests](https://img.shields.io/badge/testes-250%20passing-success?style=for-the-badge)
 ![Status](https://img.shields.io/badge/status-em%20produção-success?style=for-the-badge)
 
 **Autora:** Liliam Kezia Oliveira Souza
@@ -20,7 +20,7 @@
 
 ## 💎 Proposta de valor
 
-> Vaga boa de produto (PO/PM/APM júnior e pleno) abre pouco e fecha rápido — quem checa o board duas vezes por dia perde pra quem checou na primeira hora. **JobRadar** é um sistema de monitoramento contínuo que substitui essa checagem manual: varre **8 fontes** de 3 em 3 horas, das 8h à meia-noite, filtra por cargo/cidade/mercado/idioma com três níveis de confiança, pontua cada vaga por relevância e notifica no Telegram — rodando de graça, sem servidor próprio, 24 horas por dia.
+> Vaga boa de produto (PO/PM/APM júnior e pleno, e trainee de tecnologia/IA) abre pouco e fecha rápido — quem checa o board duas vezes por dia perde pra quem checou na primeira hora. **JobRadar** é um sistema de monitoramento contínuo que substitui essa checagem manual: varre **9 fontes** de 3 em 3 horas, das 8h à meia-noite, filtra por cargo/cidade/mercado/idioma com três níveis de confiança, pontua cada vaga por relevância e notifica no Telegram — rodando de graça, sem servidor próprio, 24 horas por dia.
 
 ## 📄 Resumo executivo
 
@@ -75,7 +75,7 @@ Vaga de alta relevância chega na hora, com motivo da aprovação, nível e link
 - **Score de relevância sem ML:** 5 eixos (cargo, senioridade, local, afinidade, barreira), calibrados contra vagas reais — não chutados. Afinidade e barreira comparam o que a vaga PEDE com o que o candidato TEM, lendo a descrição completa do anúncio.
 - **Zero infraestrutura:** GitHub Actions como motor de cron, SQLite como banco — versionado no próprio Git, o histórico de vagas já vistas *é* o commit.
 - **Resiliente:** nunca marca vaga como "vista" sem confirmar que a notificação saiu; alerta automático se metade das fontes falhar num ciclo; heartbeat diário confirmando que o robô ainda está de pé.
-- **225 testes automatizados em CI:** cada caso documenta um bug real já corrigido nesta base — não é cenário hipotético, é regressão registrada.
+- **250 testes automatizados em CI:** cada caso documenta um bug real já corrigido nesta base — não é cenário hipotético, é regressão registrada.
 
 ## 📁 Estrutura do repositório
 
@@ -94,7 +94,7 @@ obradar/
 ├── scrapers/ ← um módulo por fonte (LinkedIn, Gupy, Indeed...)
 ├── utils/
 │ └── filtro.py
-├── tests/ ← 225 casos, roda em CI a cada push
+├── tests/ ← 250 casos, roda em CI a cada push
 ├── data/
 │ └── jobs.db ← banco versionado (histórico de dedup)
 └── .github/workflows/
@@ -123,7 +123,7 @@ python main.py --perfil brasil internacional --once
 pytest tests/ -v
 ```
 
-225 casos parametrizados, cobrindo a camada de filtro, o parsing de callback do Telegram e o relatório de precisão — todos rodando automaticamente a cada push via GitHub Actions.
+250 casos parametrizados, cobrindo a camada de filtro, o parsing de callback do Telegram e o relatório de precisão — todos rodando automaticamente a cada push via GitHub Actions.
 
 ---
 

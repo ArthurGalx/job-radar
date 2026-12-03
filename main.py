@@ -34,12 +34,17 @@ from exporters.sheets import exportar_vaga
 from job import _normalizar
 from scrapers.descricao_gupy import buscar_descricao as descricao_gupy, buscar_endereco, buscar_prazo
 from scrapers.descricao_solides import buscar_descricao as descricao_solides
+from scrapers.descricao_linkedin import buscar_descricao as descricao_linkedin
 from utils.geo import distancia_de_coordenadas, distancia_km
 from perfis import FREQUENCIA_ALTA, PERFIS, Perfil
 from utils.filtro import filtrar_vagas
 from logger import get_logger
 
 logger = get_logger()
+
+# Abaixo disso, zero aprovação é normal (fonte pequena, termo raro). O caso
+# que importa é volume grande sem nada aproveitável — ver o aviso no funil.
+_MIN_BRUTAS_DIAGNOSTICO = 30
 
 
 def _medir_distancia(vaga) -> float | None:
@@ -83,6 +88,7 @@ def _medir_distancia(vaga) -> float | None:
 _BUSCADORES_DESCRICAO = {
     "Gupy": descricao_gupy,
     "Solides": descricao_solides,
+    "LinkedIn": descricao_linkedin,
 }
 
 
@@ -490,6 +496,17 @@ def ciclo_de_busca(perfil: Perfil):
                 f"[{perfil.nome}][{nome}] Funil: {len(vagas)} brutas → "
                 f"{len(vagas_filtradas) + len(vagas_secundarias)} filtradas → {novas_da_fonte} novas"
             )
+            # MEDIDO (dez/2026): o LinkedIn passou de 17/08 a 02/12 trazendo
+            # ~480 vagas por ciclo e aprovando zero, e o funil acima não
+            # mostrava o porquê — a busca por location=Brasil tinha passado
+            # a devolver vaga dos EUA. Fonte com volume e zero aprovação é
+            # sinal de quebra, não de falta de vaga: mostra uma amostra.
+            if len(vagas) >= _MIN_BRUTAS_DIAGNOSTICO and not (vagas_filtradas or vagas_secundarias):
+                amostra = "; ".join(f"{v.titulo} ({v.local})" for v in vagas[:5])
+                logger.warning(
+                    f"[{perfil.nome}][{nome}] {len(vagas)} brutas e nenhuma aprovada — "
+                    f"amostra: {amostra}"
+                )
 
     logger.info(
         f"[{perfil.nome}] Ciclo concluído: {total_brutas} brutas → {total_filtradas} filtradas → "

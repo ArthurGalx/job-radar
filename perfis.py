@@ -32,6 +32,9 @@ from config import (
     IDIOMAS_NAO_FALADOS,
     NIVEIS_EXCLUIDOS,
     TERMOS_EXCLUIDOS_TITULO,
+    QUALIFICADORES_TRAINEE,
+    TERMOS_EXCLUIDOS_TRAINEE,
+    EMPRESAS_TRAINEE,
     SETORES_RESTRITOS,
     EMPRESAS_SETOR_RESTRITO,
     EMPRESAS_ATS,
@@ -60,6 +63,7 @@ from scrapers.indeed_intl import IndeedIntlScraper
 from scrapers.jobs99 import Jobs99Scraper
 from scrapers.linkedin import LinkedInScraper
 from scrapers.linkedin_intl import LinkedInIntlScraper
+from scrapers.sejatrainee import SejaTraineeScraper
 from scrapers.solides import SolidesScraper
 from scrapers.weworkremotely_intl import WeWorkRemotelyIntlScraper
 
@@ -135,8 +139,14 @@ _REGRAS_BR = RegrasFiltro(
     # (a cláusula tem prazo — ver comentário em config.py).
     setores_restritos=SETORES_RESTRITOS,
     empresas_setor_restrito=EMPRESAS_SETOR_RESTRITO,
-    # aceitar_programa_nacional saiu junto com o Seja Trainee — era a
-    # única fonte que marcava vaga como programa nacional.
+    # Trainee só de tecnologia/IA/produto (ver QUALIFICADORES_TRAINEE).
+    # aceitar_programa_nacional: o Seja Trainee não informa cidade (a
+    # alocação sai na seleção) e é a única fonte que marca programa
+    # nacional.
+    qualificadores_trainee=QUALIFICADORES_TRAINEE,
+    termos_excluidos_trainee=TERMOS_EXCLUIDOS_TRAINEE,
+    empresas_trainee=EMPRESAS_TRAINEE,
+    aceitar_programa_nacional=True,
 )
 
 # Eixo secundário (Ibéria): mesma regra de cargo, cidade europeia em vez de
@@ -205,8 +215,10 @@ _SCRAPERS_BR = [
     # DESLIGADAS (nov/2026), código mantido em scrapers/:
     # - InfoJobs e Catho: 237 vagas na planilha e nenhuma inscrição; a
     #   Catho ainda vinha sem descrição em 110 de 110 vagas.
-    # - Seja Trainee: trainee saiu da busca a pedido do usuário.
     DefinicaoScraper(IndeedScraper, FREQUENCIA_ALTA),       # ~1,1%
+    # Seja Trainee voltou (dez/2026) filtrado: só passa programa de
+    # tecnologia/IA/produto (8 de 94 no histórico, ver config.py).
+    DefinicaoScraper(SejaTraineeScraper, FREQUENCIA_ALTA),
     DefinicaoScraper(GeekHunterScraper, FREQUENCIA_BAIXA),  # <1%
     DefinicaoScraper(Jobs99Scraper, FREQUENCIA_BAIXA),      # <1%, fonte confirmada funcionando
     DefinicaoScraper(WeWorkRemotelyIntlScraper, FREQUENCIA_BAIXA),  # nova, sem medição própria

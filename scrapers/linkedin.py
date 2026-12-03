@@ -17,6 +17,24 @@ logger = get_logger()
 # nacional. O LinkedIn pagina via &start= (10 vagas por página).
 MAX_PAGINAS = 3
 
+# MEDIDO (dez/2026): a busca pública passou a ignorar location=Brasil — em
+# português — e devolver vaga dos EUA (Denver, Chicago, Charlotte...). De
+# 17/08 a 02/12 o LinkedIn trouxe ~480 vagas por ciclo e o filtro de cidade
+# aprovou zero. Com o geoId junto, volta a vir São Paulo. "Portugal" segue
+# funcionando por texto (é igual nas duas línguas). Só entra aqui o que foi
+# conferido ao vivo.
+_GEO_IDS = {
+    "brasil": "106057199",
+    "brazil": "106057199",
+}
+
+
+def parametro_location(location: str) -> str:
+    """Trecho de query string pra location — com geoId quando conhecido."""
+    texto = f"location={quote_plus(location)}"
+    geo_id = _GEO_IDS.get(_normalizar(location).strip())
+    return f"{texto}&geoId={geo_id}" if geo_id else texto
+
 # Segunda passada, só com o filtro nativo de remoto do LinkedIn (f_WT=2 —
 # confirmado ao vivo que existe e funciona: filtra de verdade por vaga
 # marcada como remota pelo próprio LinkedIn). Existe porque o card de busca
@@ -106,7 +124,7 @@ class LinkedInScraper(BaseScraper):
         # que sem escapar quebra a query string no meio e corrompe a busca
         # silenciosamente.
         termo_url = quote_plus(termo)
-        location_url = quote_plus(location)
+        location_param = parametro_location(location)
         max_paginas = MAX_PAGINAS_REMOTO if remoto else MAX_PAGINAS
 
         with sync_playwright() as p:
@@ -124,7 +142,7 @@ class LinkedInScraper(BaseScraper):
                     filtro_wt = "&f_WT=2" if remoto else ""
                     url = (
                         "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-                        f"?keywords={termo_url}&location={location_url}{filtro_wt}&start={start}"
+                        f"?keywords={termo_url}&{location_param}{filtro_wt}&start={start}"
                     )
                     page.goto(url, timeout=60000)
                     time.sleep(2)
