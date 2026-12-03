@@ -34,6 +34,7 @@ from config import (
     TERMOS_EXCLUIDOS_TITULO,
     QUALIFICADORES_TRAINEE,
     TERMOS_EXCLUIDOS_TRAINEE,
+    EMPRESAS_TRAINEE,
     SETORES_RESTRITOS,
     EMPRESAS_SETOR_RESTRITO,
     EMPRESAS_ATS,
@@ -144,6 +145,7 @@ _REGRAS_BR = RegrasFiltro(
     # nacional.
     qualificadores_trainee=QUALIFICADORES_TRAINEE,
     termos_excluidos_trainee=TERMOS_EXCLUIDOS_TRAINEE,
+    empresas_trainee=EMPRESAS_TRAINEE,
     aceitar_programa_nacional=True,
 )
 

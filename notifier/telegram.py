@@ -116,10 +116,24 @@ def _linha_prazo(job) -> str:
     return f"<b>🗓 Inscrições até:</b> {dia}/{mes}/{ano}\n"
 
 
+_MAX_ITENS_ENCAIXE = 5
+
+
+def _linha_encaixe(job) -> str:
+    """O que a vaga pede que você tem e o que falta (ver Job.encaixe). Só
+    aparece com descrição — sem ela não dá pra afirmar nada."""
+    tem, falta = job.encaixe()
+    if not (tem or falta):
+        return ""
+    partes = []
+    if tem:
+        partes.append("✅ " + ", ".join(tem[:_MAX_ITENS_ENCAIXE]))
+    if falta:
+        partes.append("⚠️ falta " + ", ".join(falta))
+    return f"<b>Encaixe:</b> {' · '.join(partes)}\n"
+
+
 def notificar_vaga(job) -> bool:
-    # TODO (Fase 3): incluir aqui a % de compatibilidade com o currículo,
-    # calculada por IA, quando essa etapa for implementada.
-    #
     # Linha de publicação só aparece quando a fonte expõe isso (nem toda
     # expõe — ver Job.publicado_em / extrair_data_publicacao em job.py).
     linha_publicacao = f"<b>Publicada:</b> {job.publicado_em}\n" if job.publicado_em else ""
@@ -129,6 +143,7 @@ def notificar_vaga(job) -> bool:
         f"{_linha_aviso_antiga(job)}"
         f"<b>Relevância:</b> {_linha_relevancia(job.relevancia)}\n"
         f"<b>Motivo:</b> {job.motivo}\n"
+        f"{_linha_encaixe(job)}"
         f"<b>Empresa:</b> {job.empresa}\n"
         f"<b>Cargo:</b> {job.titulo}\n"
         f"<b>Nível:</b> {job.senioridade}\n"

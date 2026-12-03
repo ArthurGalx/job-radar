@@ -516,6 +516,14 @@ EMPRESAS_ATS = [
     ("Swile", "lever", "swile"),
     ("Ambev Tech (BEES)", "greenhouse", "bees"),
     ("Wildlife Studios", "greenhouse", "wildlifestudios"),
+    # Conferidas ao vivo em dez/2026 (API respondendo, com vaga de
+    # produto/operações no Brasil). O ATS é a fonte com mais inscrição por
+    # vaga na planilha (7 de 53, contra 8% da Gupy). QuintoAndar também
+    # respondeu, mas ficou de fora: é imobiliária (SETORES_RESTRITOS).
+    ("BTG Pactual", "greenhouse", "btgpactual"),  # 222 vagas, 36 de produto/operações
+    ("CI&T", "lever", "ciandt"),                  # consultoria, PO/PM/Product Analyst
+    ("Getnet", "greenhouse", "getnet"),           # tinha "Product Owner - PIX"
+    ("Banco Pan", "greenhouse", "bancopan"),
 ]
 
 # Setor em que o usuário NÃO pode aceitar vaga: o contrato atual tem
@@ -572,6 +580,36 @@ TERMOS_EXCLUIDOS_TITULO = [
 # pontos da nota; agora a vaga nem entra.
 NIVEIS_EXCLUIDOS = ["Sênior", "Especialista", "Liderança"]
 
+# Encaixe com o currículo, mostrado na notificação e na planilha ("tem" e
+# "lacunas"). NÃO mexe na nota nem no filtro: é pra decidir rápido e pra ver
+# quais lacunas mais aparecem. Fonte: análise das 191 vagas de PO/PM com
+# descrição (planilha Empregos - Bot, ago-nov/2026) no plano de cursos de
+# 29/11/2026 — coluna "Você já tem?". Termos casados na descrição
+# normalizada (sem acento), por palavra inteira.
+#
+# Ao fazer um curso do plano (Jira, PSPO I, CS50 Python...), mova o item
+# de LACUNAS_CURRICULO pra REQUISITOS_QUE_TEM.
+REQUISITOS_QUE_TEM = {
+    "dados e KPIs": ["kpi", "kpis", "metricas", "indicadores", "analise de dados", "dashboard", "metabase"],
+    "SQL": ["sql", "bigquery"],
+    "backlog e priorização": ["backlog", "priorizacao", "priorizar", "roadmap"],
+    "Scrum/Kanban": ["scrum", "kanban", "metodologias ageis", "metodologia agil"],
+    "histórias e critérios de aceite": ["historias de usuario", "user stories", "user story", "criterios de aceite", "criterios de aceitacao"],
+    "APIs e integrações": ["api", "apis", "integracao", "integracoes", "webhook"],
+    # "make" ficou de fora: em inglês é verbo ("make an impact").
+    "automação (n8n/low-code)": ["n8n", "zapier", "low-code", "no-code", "lowcode", "nocode", "rpa", "automacao de processos"],
+    "IA generativa": ["ia generativa", "genai", "llm", "llms", "chatgpt", "agentes de ia", "agente de ia", "inteligencia artificial"],
+    "discovery": ["discovery", "pesquisa com usuarios", "ux research", "entrevistas com usuarios"],
+    "funil e growth": ["funil", "conversao", "retencao", "growth"],
+    "inglês": ["ingles", "english"],
+}
+LACUNAS_CURRICULO = {
+    "Jira/Confluence": ["jira", "confluence", "azure devops"],
+    "certificação de PO/ágil": ["pspo", "cspo", "psm", "pmp", "certificacao"],
+    "Python": ["python"],
+    "nuvem (AWS/Azure/GCP)": ["aws", "gcp", "google cloud", "cloud computing"],
+}
+
 # Trainee volta, mas SÓ de tecnologia/IA/produto (dez/2026). "Trainee"
 # continua fora dos termos de busca — o que entra vem do Seja Trainee
 # (programas nacionais) e do que outras fontes já trazem.
@@ -593,6 +631,22 @@ QUALIFICADORES_TRAINEE = [
 # "Tech" é o nome da empresa) e "Sotreq, ... tecnologia industrial, abre
 # trainee" (tecnologia descreve a empresa, não o programa).
 TERMOS_EXCLUIDOS_TRAINEE = ["comercial", "vendas", "industrial"]
+
+# Trainee multiárea de empresa que o usuário quer, mesmo sem "tecnologia" no
+# título. MEDIDO na planilha (dez/2026): ele se inscreveu em Itaú, Stone,
+# Tractian, Mottu, Garena, Vivo e SulAmérica + Rede D'Or — e NENHUM passava
+# só pelos QUALIFICADORES_TRAINEE, porque o título fala da empresa, não da
+# área ("Stone lança a 20ª edição de seu programa trainee"). Somadas as de
+# tecnologia/fintech do mesmo perfil. Casado no título, no link (programa
+# nacional) e no campo empresa, por palavra inteira.
+EMPRESAS_TRAINEE = [
+    # Onde ele já se inscreveu.
+    "itau", "stone", "tractian", "mottu", "garena", "vivo",
+    "sulamerica", "rede d'or", "rede dor",
+    # Tecnologia/fintech do mesmo perfil.
+    "olx", "pagbank", "nubank", "ifood", "mercado livre", "picpay",
+    "xp", "btg", "c6 bank", "cielo",
+]
 
 # Blocklist de idioma: título que exige uma língua que o usuário não fala é
 # REJEITADO, por mais que cargo, cidade e mercado aprovem. Ele fala

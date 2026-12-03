@@ -93,7 +93,26 @@ def test_so_trainee_de_tecnologia_passa(nome, titulo, link, esperado):
 
 def test_trainee_generico_continua_fora():
     """"Trainee" sozinho não é cargo no perfil BR."""
-    assert _montar("Trainee Itaú 2027 abre inscrições").combina_com(_REGRAS) is False
+    assert _montar("Trainee Ambev 2027 abre inscrições").combina_com(_REGRAS) is False
+
+
+# Títulos reais em que o usuário se inscreveu (planilha, nov/2026): trainee
+# multiárea, sem área no título — passam pela empresa (EMPRESAS_TRAINEE).
+@pytest.mark.parametrize("titulo", [
+    "Stone lança a 20ª edição de seu programa trainee com salário de R$ 8.500 e sem restrições de curso",
+    "Trainee Itaú 2027 inova com 06 trilhas de formação e oferece salário de R$ 9.350",
+    "Confira os 03 motivos para você se inscrever no Trainee da Tractian",
+    "SulAmérica + Rede D’Or abre mais de 20 vagas para trainees e aceita todos os cursos",
+])
+def test_trainee_de_empresa_alvo_passa(titulo):
+    assert _montar(titulo).combina_com(_REGRAS) is True
+
+
+def test_empresa_alvo_no_campo_empresa():
+    """Fora do Seja Trainee o nome da empresa vem no campo próprio."""
+    vaga = Job(titulo="Programa Trainee Transformar 2027", empresa="Vem Pra Vivo",
+               local="São Paulo, SP", link="https://x.gupy.io/1", site="Gupy", modalidade="Híbrido")
+    assert vaga.combina_com(_REGRAS) is True
 
 
 def test_link_so_conta_em_programa_nacional():
@@ -116,7 +135,7 @@ def test_trainee_tech_vai_pra_notificacao_imediata():
     da notificação imediata — com peso de ambíguo cairia no digest."""
     vaga = _montar("Programa de Trainee em IA 2027 da Ambev")
     assert vaga.pontuar_relevancia(_REGRAS) >= 7
-    assert vaga.motivo_aprovacao(_REGRAS) == "Trainee de tecnologia/IA"
+    assert vaga.motivo_aprovacao(_REGRAS) == "Trainee de tecnologia/IA ou empresa-alvo"
 
 
 # ---------------------------------------------------------------------------

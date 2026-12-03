@@ -8,6 +8,7 @@ import unicodedata
 # Sem ciclo: utils/geo.py importa _normalizar deste módulo DENTRO das
 # funções, justamente pra este import de topo poder existir.
 from utils.geo import RAIO_IDEAL_KM
+from config import LACUNAS_CURRICULO, REQUISITOS_QUE_TEM
 
 
 def _normalizar(texto: str) -> str:
@@ -785,6 +786,10 @@ class RegrasFiltro:
     # próprio (só passa se outra keyword aprovar o título).
     qualificadores_trainee: list[str] | None = None
     termos_excluidos_trainee: list[str] | None = None
+    # Empresa cujo trainee interessa mesmo sendo multiárea (ver
+    # EMPRESAS_TRAINEE em config.py). Mesmo lugar de busca dos
+    # qualificadores, mais o campo empresa.
+    empresas_trainee: list[str] | None = None
 
 
 @dataclass
@@ -1259,12 +1264,14 @@ class Job:
         )
 
     def _bate_trainee_tech(self, regras: RegrasFiltro, titulo_norm: str) -> bool:
-        """Trainee de tecnologia/IA/produto (ver QUALIFICADORES_TRAINEE).
+        """Trainee que interessa: de tecnologia/IA/produto (ver
+        QUALIFICADORES_TRAINEE) ou de uma empresa-alvo (ver
+        EMPRESAS_TRAINEE).
 
         Em programa nacional (Seja Trainee) o link entra junto: o título é
         manchete sobre a empresa e o slug costuma trazer o nome do programa
         ("/trainee-next-ai-grupo-olx-vagas-abertas/")."""
-        if not regras.qualificadores_trainee:
+        if not (regras.qualificadores_trainee or regras.empresas_trainee):
             return False
         if not _contem_termo("trainee", titulo_norm, aceitar_plural=True):
             return False
@@ -1279,9 +1286,15 @@ class Job:
             for t in (regras.termos_excluidos_trainee or [])
         ):
             return False
-        return any(
+        if any(
             _contem_termo(_normalizar(q), texto, aceitar_plural=True)
-            for q in regras.qualificadores_trainee
+            for q in (regras.qualificadores_trainee or [])
+        ):
+            return True
+        texto_empresa = f"{texto} {_normalizar(self.empresa)}"
+        return any(
+            _contem_termo(_normalizar(e), texto_empresa)
+            for e in (regras.empresas_trainee or [])
         )
 
     @property
@@ -1313,6 +1326,29 @@ class Job:
             if any(_contem_termo(t, texto, aceitar_plural=True) for t in termos)
         ]
         return min(len(grupos), _TETO_AFINIDADE), grupos
+
+    def encaixe(self) -> tuple[list[str], list[str]]:
+        """O que a vaga pede que o usuário tem, e o que falta (ver
+        REQUISITOS_QUE_TEM e LACUNAS_CURRICULO em config.py).
+
+        Só lê a descrição: sem ela, as duas listas vêm vazias e a
+        notificação omite a linha — não dá pra afirmar encaixe pelo título.
+        Não pontua nada; afinidade() e barreira() é que mexem na nota.
+        """
+        if not self.descricao:
+            return [], []
+        texto = _normalizar(self.descricao)
+
+        def _presentes(grupos: dict[str, list[str]]) -> list[str]:
+            return [
+                rotulo for rotulo, termos in grupos.items()
+                if any(_contem_termo(_normalizar(t), texto) for t in termos)
+            ]
+
+        falta = _presentes(LACUNAS_CURRICULO)
+        if _PADRAO_ANOS_ALTOS.search(texto):
+            falta.append("5+ anos de experiência")
+        return _presentes(REQUISITOS_QUE_TEM), falta
 
     def barreira(self, regras: RegrasFiltro | None = None) -> tuple[int, list[str]]:
         """Desconto por requisito que o usuário não atende, e quais.
@@ -1457,7 +1493,7 @@ class Job:
         if av.bate_forte:
             motivo = "Cargo forte"
         elif av.bate_trainee_tech:
-            motivo = "Trainee de tecnologia/IA"
+            motivo = "Trainee de tecnologia/IA ou empresa-alvo"
         elif av.bate_ambiguo:
             motivo = "Cargo ambíguo + qualificador"
         else:
