@@ -57,6 +57,9 @@ _TITULOS_EDITORIAIS = (
     "curriculo",
     "entrevista de emprego",
     "diferenca entre",
+    # "Usar Inteligência Artificial pode te levar a um Programa Trainee":
+    # pauta, não programa — e passaria no filtro de trainee de IA.
+    "pode te levar",
 )
 
 _LOCAL_NACIONAL = "Brasil (programa nacional)"

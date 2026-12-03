@@ -778,6 +778,13 @@ class RegrasFiltro:
     # no score; a planilha mostrou zero inscrição nesses níveis (ver
     # NIVEIS_EXCLUIDOS em config.py). None = não barra nível nenhum.
     niveis_excluidos: list[str] | None = None
+    # Trainee só de tecnologia/IA/produto (ver QUALIFICADORES_TRAINEE em
+    # config.py): título com "trainee" passa quando o título — ou o link,
+    # em programa nacional, cujo título é manchete — tem um desses termos,
+    # e nenhum de termos_excluidos_trainee. None = trainee não tem caminho
+    # próprio (só passa se outra keyword aprovar o título).
+    qualificadores_trainee: list[str] | None = None
+    termos_excluidos_trainee: list[str] | None = None
 
 
 @dataclass
@@ -793,6 +800,7 @@ class _Avaliacao:
     bate_forte: bool
     bate_ambiguo: bool
     bate_ferramenta: bool
+    bate_trainee_tech: bool
     bate_remoto: bool
     escopos: set[str]
     mercado_confirmado: bool  # escopo bateu explicitamente um mercado aceito
@@ -1150,7 +1158,9 @@ class Job:
             for q in regras.qualificadores_cargo
         )
 
-        bate_keyword = bate_forte or bate_ambiguo or bate_ferramenta
+        bate_trainee_tech = self._bate_trainee_tech(regras, titulo_norm)
+
+        bate_keyword = bate_forte or bate_ambiguo or bate_ferramenta or bate_trainee_tech
 
         # Antes: _e_remoto(local_norm), redetectando por substring dentro de
         # `local` toda vez que combina_com() rodava (inclusive mais de uma
@@ -1241,10 +1251,37 @@ class Job:
             bate_forte=bate_forte,
             bate_ambiguo=bate_ambiguo,
             bate_ferramenta=bate_ferramenta,
+            bate_trainee_tech=bate_trainee_tech,
             bate_remoto=bate_remoto,
             escopos=escopos,
             mercado_confirmado=bate_remoto and bool(escopos),
             idioma_bateu_titulo=idioma_bateu_titulo,
+        )
+
+    def _bate_trainee_tech(self, regras: RegrasFiltro, titulo_norm: str) -> bool:
+        """Trainee de tecnologia/IA/produto (ver QUALIFICADORES_TRAINEE).
+
+        Em programa nacional (Seja Trainee) o link entra junto: o título é
+        manchete sobre a empresa e o slug costuma trazer o nome do programa
+        ("/trainee-next-ai-grupo-olx-vagas-abertas/")."""
+        if not regras.qualificadores_trainee:
+            return False
+        if not _contem_termo("trainee", titulo_norm, aceitar_plural=True):
+            return False
+
+        texto = titulo_norm
+        if self.programa_nacional:
+            slug = urlsplit(self.link).path.replace("-", " ").replace("/", " ")
+            texto = f"{titulo_norm} {_normalizar(slug)}"
+
+        if any(
+            _contem_termo(_normalizar(t), texto)
+            for t in (regras.termos_excluidos_trainee or [])
+        ):
+            return False
+        return any(
+            _contem_termo(_normalizar(q), texto, aceitar_plural=True)
+            for q in regras.qualificadores_trainee
         )
 
     @property
@@ -1347,7 +1384,10 @@ class Job:
         """
         av = self._avaliar(regras)
 
-        if av.bate_forte:
+        # Trainee de tech conta como cargo forte: o filtro já exigiu o
+        # domínio certo, e é o tipo de vaga que o usuário mais quer — com
+        # peso de ambíguo cairia de 7 pra 6 e iria só pro digest.
+        if av.bate_forte or av.bate_trainee_tech:
             pontos_cargo = _PESO_CARGO_FORTE
         elif av.bate_ambiguo:
             pontos_cargo = _PESO_CARGO_AMBIGUO
@@ -1416,6 +1456,8 @@ class Job:
         av = self._avaliar(regras)
         if av.bate_forte:
             motivo = "Cargo forte"
+        elif av.bate_trainee_tech:
+            motivo = "Trainee de tecnologia/IA"
         elif av.bate_ambiguo:
             motivo = "Cargo ambíguo + qualificador"
         else:

@@ -572,6 +572,28 @@ TERMOS_EXCLUIDOS_TITULO = [
 # pontos da nota; agora a vaga nem entra.
 NIVEIS_EXCLUIDOS = ["Sênior", "Especialista", "Liderança"]
 
+# Trainee volta, mas SÓ de tecnologia/IA/produto (dez/2026). "Trainee"
+# continua fora dos termos de busca — o que entra vem do Seja Trainee
+# (programas nacionais) e do que outras fontes já trazem.
+#
+# MEDIDO no banco: o Seja Trainee trouxe 94 programas, todos com nota 7-8
+# (latas, fazendas, agro, engenharia...), e o Next AI do Grupo OLX — trainee
+# em IA, o tipo que o usuário quer — se perdeu no meio. Com os termos abaixo
+# procurados no título E no link (o título do site é manchete: "Grupo OLX
+# ... abre trainee com salário de R$ 12 mil" não fala de IA, mas o link é
+# /trainee-next-ai-grupo-olx-...), sobram 8 de 94.
+#
+# Descrição NÃO entra na checagem: resumo de programa multiárea cita
+# "tecnologia" entre dez áreas, o que traria o ruído de volta.
+QUALIFICADORES_TRAINEE = [
+    "ia", "ai", "inteligencia artificial", "machine learning",
+    "tecnologia", "tech", "dados", "data", "produto", "software",
+]
+# Dos 8, três eram falso positivo: "QI Tech ... abre Trainee Comercial" (x2,
+# "Tech" é o nome da empresa) e "Sotreq, ... tecnologia industrial, abre
+# trainee" (tecnologia descreve a empresa, não o programa).
+TERMOS_EXCLUIDOS_TRAINEE = ["comercial", "vendas", "industrial"]
+
 # Blocklist de idioma: título que exige uma língua que o usuário não fala é
 # REJEITADO, por mais que cargo, cidade e mercado aprovem. Ele fala
 # português (nativo) e inglês (avançado) — qualquer outra língua no título

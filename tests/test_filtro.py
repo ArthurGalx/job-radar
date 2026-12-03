@@ -167,6 +167,10 @@ CASOS_COMBINA_COM = [
     ("trainee-no-plural-nao-e-mais-cargo", "Programa de Trainees 2027", "São Paulo, SP", "Presencial", PERFIL_BR, False),
     ("trainee-com-cargo-forte-passa", "Trainee Product Owner", "São Paulo, SP", "Presencial", PERFIL_BR, True),
     ("trainee-com-cargo-ambiguo-e-qualificador-passa", "Trainee de Business Analyst de Tecnologia", "São Paulo, SP", "Presencial", PERFIL_BR, True),
+    # Trainee de tecnologia/IA/produto voltou (dez/2026) — só esse.
+    ("trainee-de-ia-passa", "Trainee em Inteligência Artificial", "São Paulo, SP", "Presencial", PERFIL_BR, True),
+    ("trainee-de-tecnologia-passa", "Programa de Trainee de Tecnologia 2027", "São Paulo, SP", "Presencial", PERFIL_BR, True),
+    ("trainee-comercial-de-tech-nao-passa", "Trainee Comercial Tech", "São Paulo, SP", "Presencial", PERFIL_BR, False),
     # Famílias adjacentes acrescentadas junto (BizOps e automação/IA).
     ("business-operations-passa", "Business Operations Analyst", "São Paulo, SP", "Presencial", PERFIL_BR, True),
     # Nível Sênior/Especialista/Liderança barrado (252 vagas, zero
