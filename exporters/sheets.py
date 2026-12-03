@@ -163,3 +163,55 @@ def exportar_vaga(
             "(falha de conexão, sem resposta do servidor)"
         )
         return False
+
+
+# Colunas que os botões da lista do dia preenchem (ver
+# processar_feedback_pendente em notifier/telegram.py). "etapa" e
+# "data_inscricao" são as do acompanhamento (configurarAcompanhamento no
+# Apps Script); "Fiz inscrição?" e "Não gostei" são checkboxes que o
+# usuário criou e já usava à mão. Coluna que não existir na planilha é
+# ignorada pelo Apps Script — nada é criado por isso.
+def valores_da_acao(acao: str, hoje_iso: str) -> dict:
+    """O que gravar na linha da vaga para cada botão. Função pura."""
+    if acao == "inscrito":
+        return {"etapa": "inscrito", "data_inscricao": hoje_iso, "Fiz inscrição?": True}
+    if acao == "pulada":
+        return {"Não gostei": True}
+    return {}
+
+
+def atualizar_vaga(link: str, valores: dict) -> bool:
+    """Atualiza a linha da vaga (achada pelo link) com `valores`. Mesma
+    regra de ouro do export: best-effort, nunca levanta exceção.
+
+    Precisa do Apps Script com a ação "atualizar" (docs/
+    planilha_apps_script.gs, dez/2026). O script antigo responde erro e não
+    escreve nada — não cria linha nova por engano."""
+    if not SHEETS_WEBHOOK_URL or not SHEETS_TOKEN or not link or not valores:
+        return False
+
+    payload = {"token": SHEETS_TOKEN, "acao": "atualizar", "link": link, "valores": valores}
+    try:
+        resposta = requests.post(SHEETS_WEBHOOK_URL, json=payload, timeout=15)
+        resposta.raise_for_status()
+    except requests.HTTPError as e:
+        status = e.response.status_code if e.response is not None else None
+        logger.error(f"Erro ao atualizar vaga na planilha: HTTP {status}")
+        return False
+    except requests.RequestException as e:
+        logger.error(f"Erro ao atualizar vaga na planilha: {type(e).__name__}")
+        return False
+
+    try:
+        corpo = resposta.json()
+    except ValueError:
+        corpo = {}
+    if not corpo.get("ok"):
+        # A mensagem de erro vem do próprio Apps Script ("link não
+        # encontrado", "token inválido") — não carrega URL nem token.
+        logger.warning(
+            f"Planilha não atualizou a vaga: {corpo.get('erro', 'resposta inesperada')} "
+            "(o Apps Script publicado tem a ação 'atualizar'?)"
+        )
+        return False
+    return True

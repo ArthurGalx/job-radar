@@ -1,10 +1,12 @@
 
+import html
 import json
+from datetime import date
 
 import requests
 
 from config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
-from database.database import definir_feedback, definir_metadado, obter_metadado
+from database.database import definir_feedback, definir_metadado, definir_situacao, obter_metadado
 from logger import get_logger
 
 logger = get_logger()
@@ -238,6 +240,137 @@ def enviar_digest(vagas: list[tuple], rotulo_perfil: str) -> bool:
     return all(enviar_mensagem(mensagem) for mensagem in montar_digest(vagas, rotulo_perfil))
 
 
+# ---------------------------------------------------------------------------
+# Lista do dia (ver MODO_LISTA_DO_DIA em config.py)
+# ---------------------------------------------------------------------------
+
+# Quanto trabalho a inscrição dá, pela fonte. MEDIDO na planilha: 44 das
+# 55 inscrições foram na Gupy, a mais demorada (formulário longo e testes);
+# Greenhouse/Lever/Ashby (fonte "ATS") pedem nome, e-mail e currículo.
+_ESFORCO_POR_FONTE = {
+    "ATS": "formulário curto",
+    "LinkedIn": "via LinkedIn",
+    "Gupy": "Gupy: formulário longo + testes",
+    "Solides": "Sólides: formulário",
+    "Seja Trainee": "trainee: várias etapas",
+}
+
+_ACAO_INSCREVI = "inscrito"
+_ACAO_PULAR = "pulada"
+
+
+def _prazo_urgente(prazo_iso: str | None, hoje: date, dias: int) -> bool:
+    if not prazo_iso:
+        return False
+    try:
+        return 0 <= (date.fromisoformat(prazo_iso) - hoje).days <= dias
+    except ValueError:
+        return False
+
+
+def selecionar_lista_do_dia(vagas: list[dict], tamanho: int, dias_urgente: int,
+                            hoje: date | None = None) -> list[dict]:
+    """As `tamanho` melhores: prazo vencendo nos próximos `dias_urgente`
+    dias vem primeiro, depois a nota. `vagas` já chega da mais relevante
+    pra menos (ver obter_lista_do_dia), e sorted() é estável."""
+    hoje = hoje or date.today()
+    ordenadas = sorted(
+        vagas,
+        key=lambda v: not _prazo_urgente(v.get("prazo_inscricao"), hoje, dias_urgente),
+    )
+    return ordenadas[:tamanho]
+
+
+def montar_lista_do_dia(escolhidas: list[dict], total_pendentes: int,
+                        rotulo_perfil: str) -> tuple[str, dict]:
+    """Texto e teclado da lista do dia. Função pura — é a parte testada.
+
+    Um botão por ação por vaga, numerados igual à lista. O callback_data
+    leva só o id ("ac|i|<id>"): o limite do Telegram é 64 bytes."""
+    blocos = []
+    teclado = []
+    for n, v in enumerate(escolhidas, start=1):
+        detalhes = [v.get("local") or "", v.get("modalidade") or ""]
+        esforco = _ESFORCO_POR_FONTE.get(v.get("site") or "")
+        if esforco:
+            detalhes.append(f"⏱ {esforco}")
+        linha_detalhes = " · ".join(d for d in detalhes if d and d != "Não informado")
+
+        extras = []
+        prazo = v.get("prazo_inscricao")
+        if prazo:
+            extras.append(f"🗓 até {prazo[8:10]}/{prazo[5:7]}")
+        if v.get("lacunas"):
+            extras.append(f"⚠️ falta {v['lacunas']}")
+
+        # Uma mensagem só pra lista inteira: um "P&G" ou "<" sem escapar faz
+        # o Telegram recusar tudo (parse_mode HTML) e a fila não sai nunca.
+        e = lambda t: html.escape(str(t or ""), quote=False)  # noqa: E731
+        marcador = "🧭 " if v.get("exploratoria") else ""
+        bloco = (
+            f"<b>{n}.</b> {marcador}{_linha_relevancia(v.get('relevancia') or 0)}\n"
+            f'<a href="{html.escape(v["link"])}">{e(v["titulo"])}</a> — {e(v["empresa"])}\n'
+            f"📍 {e(linha_detalhes)}"
+        )
+        if extras:
+            bloco += "\n" + e(" · ".join(extras))
+        blocos.append(bloco)
+        teclado.append([
+            {"text": f"✅ {n} Me inscrevi", "callback_data": f"ac|i|{v['id']}"},
+            {"text": f"⏭️ {n} Pular", "callback_data": f"ac|p|{v['id']}"},
+        ])
+
+    cabecalho = (
+        f"📋 <b>Lista do dia — {html.escape(rotulo_perfil, quote=False)}</b>\n"
+        f"{len(escolhidas)} de {total_pendentes} vaga(s) nova(s)"
+    )
+    restantes = total_pendentes - len(escolhidas)
+    rodape = []
+    if restantes > 0:
+        rodape.append(f"As outras {restantes} estão na planilha.")
+    rodape.append(
+        "Toque ✅ quando se inscrever — a planilha é atualizada no próximo ciclo do robô (até 3h)."
+    )
+    texto = cabecalho + "\n\n" + "\n\n".join(blocos) + "\n\n" + "\n".join(rodape)
+    return texto, {"inline_keyboard": teclado}
+
+
+def enviar_lista_do_dia(vagas: list[dict], rotulo_perfil: str, tamanho: int,
+                        dias_urgente: int) -> bool:
+    """True só se a mensagem saiu — o chamador só limpa a fila com True
+    (mesma regra do digest: duplicar é aceitável, perder não)."""
+    if not vagas:
+        return True
+    escolhidas = selecionar_lista_do_dia(vagas, tamanho, dias_urgente)
+    texto, teclado = montar_lista_do_dia(escolhidas, len(vagas), rotulo_perfil)
+    return enviar_mensagem(texto, reply_markup=teclado)
+
+
+def _parsear_acao(data: str) -> tuple[str, str] | None:
+    """'ac|i|<id>' -> (id, "inscrito"); 'ac|p|<id>' -> (id, "pulada");
+    qualquer outra coisa -> None. Função pura."""
+    partes = (data or "").split("|")
+    if len(partes) != 3 or partes[0] != "ac" or not partes[2] or partes[2] == "-":
+        return None
+    acao = {"i": _ACAO_INSCREVI, "p": _ACAO_PULAR}.get(partes[1])
+    return (partes[2], acao) if acao else None
+
+
+def _teclado_apos_acao(teclado: dict, job_id: str, acao: str) -> dict:
+    """Troca a linha de botões da vaga por um botão só, de confirmação e
+    sem efeito ("ac|ok|-"); as outras linhas ficam como estavam."""
+    novas_linhas = []
+    for linha in (teclado or {}).get("inline_keyboard", []):
+        if any(b.get("callback_data", "").endswith(f"|{job_id}") for b in linha):
+            numero = (linha[0].get("text", "").split() + ["", ""])[1]
+            rotulo = "inscrição registrada" if acao == _ACAO_INSCREVI else "pulada"
+            emoji = "✅" if acao == _ACAO_INSCREVI else "⏭️"
+            novas_linhas.append([{"text": f"{emoji} {numero} {rotulo}", "callback_data": "ac|ok|-"}])
+        else:
+            novas_linhas.append(linha)
+    return {"inline_keyboard": novas_linhas}
+
+
 def _chamar_api_telegram(metodo: str, payload: dict) -> dict | None:
     """POST genérico pra método da Bot API além de sendMessage — usado só
     pelo fluxo de feedback (getUpdates/answerCallbackQuery/
@@ -281,13 +414,18 @@ def _parsear_callback_data(data: str) -> tuple[str, str] | None:
 _OFFSET_CHAVE = "telegram_update_offset"
 
 
-def processar_feedback_pendente():
+def processar_feedback_pendente(ao_registrar_acao=None):
     """Consome os cliques em 👍/👎 desde o último ciclo. Sem webhook, sem
     servidor próprio — o cron de 3 em 3 horas do projeto (ver
     .github/workflows/jobradar.yml) já FAZ o papel de polling: cada
     execução pergunta ao Telegram "o que mudou desde a última vez que eu
     perguntei" via getUpdates, processa, e segue pro ciclo de busca normal.
     Mesma filosofia de custo zero de infraestrutura do resto do projeto.
+
+    Também consome os botões da lista do dia ("✅ Me inscrevi"/"⏭️ Pular"):
+    grava a situação no banco e chama `ao_registrar_acao(job_id, acao)` —
+    é o main.py que leva isso pra planilha, pra este módulo não depender do
+    exporter.
 
     offset fica salvo em metadados (mesma tabela chave/valor do heartbeat/
     digest/rodízio de termos): getUpdates com offset=N+1 confirma pro
@@ -315,6 +453,11 @@ def processar_feedback_pendente():
         return
 
     maior_update_id = None
+    # Vários cliques na mesma lista no mesmo ciclo chegam cada um com o
+    # teclado ORIGINAL (a mensagem só é editada aqui). Sem guardar o
+    # teclado já editado, o segundo clique desfaria a confirmação do
+    # primeiro.
+    teclados_editados: dict = {}
     for update in updates:
         update_id = update.get("update_id")
         if update_id is not None:
@@ -329,6 +472,28 @@ def processar_feedback_pendente():
         mensagem = callback.get("message") or {}
         chat_id = str((mensagem.get("chat") or {}).get("id", ""))
         if not chat_id or chat_id != str(TELEGRAM_CHAT_ID):
+            continue
+
+        acao_lista = _parsear_acao(callback.get("data", ""))
+        if acao_lista is not None:
+            job_id, acao = acao_lista
+            definir_situacao(job_id, acao)
+            if ao_registrar_acao is not None:
+                ao_registrar_acao(job_id, acao)
+            _chamar_api_telegram("answerCallbackQuery", {
+                "callback_query_id": callback["id"],
+                "text": "Inscrição registrada" if acao == _ACAO_INSCREVI else "Pulada",
+            })
+            message_id = mensagem.get("message_id")
+            if message_id:
+                atual = teclados_editados.get(message_id) or mensagem.get("reply_markup") or {}
+                novo = _teclado_apos_acao(atual, job_id, acao)
+                teclados_editados[message_id] = novo
+                _chamar_api_telegram("editMessageReplyMarkup", {
+                    "chat_id": chat_id,
+                    "message_id": message_id,
+                    "reply_markup": json.dumps(novo),
+                })
             continue
 
         parseado = _parsear_callback_data(callback.get("data", ""))

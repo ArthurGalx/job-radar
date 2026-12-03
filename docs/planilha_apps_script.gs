@@ -22,6 +22,14 @@
  *     pra dar pra contar em que etapa a candidatura mais trava.
  *   - data_inscricao: preenchida sozinha com a data de hoje quando a etapa
  *     vira "inscrito" (ver onEdit), e editável à mão.
+ *
+ * LISTA DO DIA (dez/2026): os botões "Me inscrevi" e "Pular" do Telegram
+ * mandam { "token", "acao": "atualizar", "link", "valores" } e este script
+ * preenche a linha da vaga (etapa, data_inscricao, "Fiz inscrição?" ou
+ * "Não gostei"). Depois de colar a versão nova, publique de novo:
+ * Implantar > Gerenciar implantações > lápis > Versão: Nova versão >
+ * Implantar. Assim a URL continua a mesma e o secret não muda.
+ *
  * Pra criar as duas e limpar o "Fit Cultural" que veio preenchido na
  * coluna "Fazer prova": no editor do Apps Script, escolha a função
  * configurarAcompanhamento e clique em Executar (uma vez só). Linhas novas
@@ -62,6 +70,12 @@ function doPost(e) {
 
     var planilha = SpreadsheetApp.getActiveSpreadsheet();
     var aba = planilha.getSheetByName(ABA) || planilha.getSheets()[0];
+
+    // Botões da lista do dia no Telegram ("Me inscrevi"/"Pular"): atualiza
+    // a linha existente em vez de criar uma nova.
+    if (corpo.acao === 'atualizar') {
+      return _resposta(_atualizarLinha(aba, corpo.link, corpo.valores || {}));
+    }
 
     var colunas = corpo.colunas;
     var linha = corpo.linha;
@@ -240,6 +254,48 @@ function _limparPadraoFazerProva(aba) {
     limpas++;
   }
   return limpas;
+}
+
+// Acha a linha pelo link e grava só as colunas que existem. Nome de coluna
+// comparado sem diferenciar maiúscula ("link" do robô = "Link" renomeado).
+// De baixo pra cima: se o link se repetir, vale a linha mais recente.
+function _atualizarLinha(aba, link, valores) {
+  if (!link) return { ok: false, erro: 'link vazio' };
+  var indices = _indicesPorNome(aba);
+  var iLink = _indiceSemCaixa(indices, 'link');
+  if (iLink === undefined) return { ok: false, erro: 'coluna link não encontrada' };
+  if (aba.getLastRow() < 2) return { ok: false, erro: 'planilha sem vagas' };
+
+  var links = aba.getRange(2, iLink + 1, aba.getLastRow() - 1, 1).getValues();
+  for (var i = links.length - 1; i >= 0; i--) {
+    if (links[i][0] !== link) continue;
+    var numeroLinha = i + 2;
+    var gravadas = [];
+    for (var nome in valores) {
+      var c = _indiceSemCaixa(indices, nome);
+      if (c === undefined) continue;
+      var valor = valores[nome];
+      var celula = aba.getRange(numeroLinha, c + 1);
+      if (nome === COLUNA_DATA_INSCRICAO && valor) {
+        // "2026-12-03" -> data de verdade (meio-dia evita virar o dia
+        // anterior por fuso), no mesmo formato do onEdit.
+        celula.setValue(new Date(valor + 'T12:00:00')).setNumberFormat('dd/mm/yyyy');
+      } else {
+        celula.setValue(valor);
+      }
+      gravadas.push(nome);
+    }
+    return { ok: true, linha: numeroLinha, colunas: gravadas };
+  }
+  return { ok: false, erro: 'link não encontrado na planilha' };
+}
+
+function _indiceSemCaixa(indices, nome) {
+  var alvo = String(nome).trim().toLowerCase();
+  for (var chave in indices) {
+    if (chave.toLowerCase() === alvo) return indices[chave];
+  }
+  return undefined;
 }
 
 // Gatilho simples (não precisa publicar de novo): quando a etapa vira
