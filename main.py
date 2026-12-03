@@ -7,6 +7,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 
 from config import (
+    MODO_LISTA_DO_DIA,
+    TAMANHO_LISTA_DO_DIA,
+    DIAS_PRAZO_URGENTE,
     DIGEST_HORA_UTC,
     FONTES_COM_DESCRICAO,
     INTERVALO_MINUTOS,
@@ -20,17 +23,20 @@ from database.database import (
     ja_vista,
     marcar_digest_enviado,
     obter_metadado,
+    obter_link,
+    obter_lista_do_dia,
     obter_vagas_pendentes_digest,
     salvar_vaga,
 )
 from notifier.telegram import (
     enviar_digest,
+    enviar_lista_do_dia,
     enviar_mensagem,
     notificar_vaga,
     notificar_vaga_exploratoria,
     processar_feedback_pendente,
 )
-from exporters.sheets import exportar_vaga
+from exporters.sheets import atualizar_vaga, exportar_vaga, valores_da_acao
 from job import _normalizar
 from scrapers.descricao_gupy import buscar_descricao as descricao_gupy, buscar_endereco, buscar_prazo
 from scrapers.descricao_solides import buscar_descricao as descricao_solides
@@ -133,7 +139,21 @@ def _e_imediata(vaga) -> bool:
     (publicado_em "há X meses/anos") nunca vai pra notificação imediata,
     mesmo com nota alta — nota mede "bate com o que você procura", não "é
     recente". Não é descartada, só vai pro digest em lote."""
+    if MODO_LISTA_DO_DIA:
+        # Nada sai na hora: tudo vai pra lista do dia (ver config.py).
+        return False
     return vaga.relevancia >= LIMIAR_DIGEST_IMEDIATO and not vaga.publicacao_antiga
+
+
+def _registrar_acao_na_planilha(job_id: str, acao: str) -> None:
+    """Botão da lista do dia -> linha da vaga na planilha. Best-effort: o
+    banco já foi atualizado; falha aqui só loga (ver atualizar_vaga)."""
+    link = obter_link(job_id)
+    if not link:
+        logger.warning(f"Ação '{acao}' de vaga que não está no banco (id {job_id[:8]}…) — ignorada.")
+        return
+    if atualizar_vaga(link, valores_da_acao(acao, _data_local().isoformat())):
+        logger.info(f"Planilha atualizada: {acao} — {link}")
 
 
 # O projeto inteiro trabalha em UTC (o runner do GitHub Actions roda em
@@ -307,17 +327,25 @@ def _enviar_digest_diario(perfil: Perfil):
     if not (horario_certo or atrasado):
         return
 
-    vagas_pendentes = obter_vagas_pendentes_digest(perfil.chave)
+    if MODO_LISTA_DO_DIA:
+        vagas_pendentes = obter_lista_do_dia(perfil.chave)
+        enviar = lambda: enviar_lista_do_dia(  # noqa: E731
+            vagas_pendentes, perfil.nome, TAMANHO_LISTA_DO_DIA, DIAS_PRAZO_URGENTE
+        )
+    else:
+        vagas_pendentes = obter_vagas_pendentes_digest(perfil.chave)
+        enviar = lambda: enviar_digest(vagas_pendentes, perfil.nome)  # noqa: E731
     if not vagas_pendentes:
         # Marca mesmo sem vaga nenhuma — senão o "atrasado" acima dispara
         # todo ciclo seguinte até aparecer alguma vaga pendente de novo.
         definir_metadado(chave, hoje.isoformat())
         return
 
-    if enviar_digest(vagas_pendentes, perfil.nome):
+    if enviar():
         marcar_digest_enviado(perfil.chave)
         definir_metadado(chave, hoje.isoformat())
-        logger.info(f"[{perfil.nome}] Digest diário enviado: {len(vagas_pendentes)} vaga(s).")
+        tipo = "Lista do dia" if MODO_LISTA_DO_DIA else "Digest diário"
+        logger.info(f"[{perfil.nome}] {tipo} enviado: {len(vagas_pendentes)} vaga(s) na fila.")
     else:
         # Não marca metadado nem limpa a fila — tenta de novo no próximo
         # ciclo (ver enviar_digest/marcar_digest_enviado: preferir duplicar
@@ -438,7 +466,7 @@ def ciclo_de_busca(perfil: Perfil):
                 exportar_vaga(
                     vaga,
                     perfil_nome=perfil.nome,
-                    canal="imediata" if imediata else "digest",
+                    canal="imediata" if imediata else ("lista do dia" if MODO_LISTA_DO_DIA else "digest"),
                     motivo=vaga.motivo_aprovacao(perfil.regras),
                     descricao=vaga.descricao,
                 )
@@ -480,7 +508,7 @@ def ciclo_de_busca(perfil: Perfil):
                 exportar_vaga(
                     vaga,
                     perfil_nome=perfil.nome,
-                    canal="imediata" if imediata else "digest",
+                    canal="imediata" if imediata else ("lista do dia" if MODO_LISTA_DO_DIA else "digest"),
                     motivo=vaga.motivo_aprovacao(perfil.regras_eixo_secundario),
                     exploratoria=True,
                     descricao=vaga.descricao,
@@ -548,7 +576,7 @@ def _rodar_um_ciclo_de_cada(perfis: list[Perfil], ignorar_cadencia: bool = False
     # processar_feedback_pendente) é global — feedback de vaga não tem
     # perfil, e rodar duas vezes na mesma execução só gastaria uma chamada
     # de API à toa (a segunda sempre veria "nada novo desde a última vez").
-    processar_feedback_pendente()
+    processar_feedback_pendente(ao_registrar_acao=_registrar_acao_na_planilha)
 
     for perfil in perfis:
         if perfil.uma_vez_por_dia and not ignorar_cadencia and _perfil_ja_rodou_hoje(perfil):

@@ -457,6 +457,20 @@ NOTA_MINIMA = 6
 # apontar pra uma hora em que ainda exista ciclo agendado.
 DIGEST_HORA_UTC = 22
 
+# Lista do dia (dez/2026). MEDIDO na planilha: o robô mandou ~290 vagas por
+# mês e as inscrições caíram de 34 (ago) pra 11, 9 e 0 (nov) — e os botões
+# 👍/👎 nunca foram usados (0 de 2.806). Volume demais, decisão demais. Com
+# isto ligado, nenhuma vaga vira mensagem na hora: tudo entra na fila e,
+# uma vez por dia (no horário do DIGEST_HORA_UTC, ciclo das 20h de
+# Brasília), sai UMA mensagem com as melhores, cada uma com botões
+# "✅ Me inscrevi" / "⏭️ Pular" que atualizam a planilha sozinhos. As
+# outras continuam só na planilha. False = volta ao imediato + digest.
+MODO_LISTA_DO_DIA = True
+TAMANHO_LISTA_DO_DIA = 5
+# Vaga com prazo de inscrição até daqui a N dias passa na frente da nota:
+# trainee e Gupy fecham em data marcada, e a lista é diária.
+DIAS_PRAZO_URGENTE = 3
+
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 

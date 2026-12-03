@@ -138,6 +138,18 @@ def _garantir_coluna_feedback(conn):
         conn.execute("ALTER TABLE vagas_vistas ADD COLUMN feedback TEXT")
 
 
+def _garantir_colunas_lista(conn):
+    """Migração leve: a lista do dia (ver MODO_LISTA_DO_DIA em config.py)
+    mostra prazo de inscrição e lacunas do currículo, que antes só existiam
+    no objeto Job durante o ciclo — a lista sai horas depois, em outro
+    ciclo, e só tem o banco."""
+    colunas = [linha[1] for linha in conn.execute("PRAGMA table_info(vagas_vistas)")]
+    if "prazo_inscricao" not in colunas:
+        conn.execute("ALTER TABLE vagas_vistas ADD COLUMN prazo_inscricao TEXT")
+    if "lacunas" not in colunas:
+        conn.execute("ALTER TABLE vagas_vistas ADD COLUMN lacunas TEXT")
+
+
 class BancoVazioSuspeito(RuntimeError):
     """jobs.db já existia em disco (tinha conteúdo) mas a tabela veio vazia
     depois de iniciar_db() — não é primeiro uso, é banco perdido/corrompido/
@@ -168,6 +180,7 @@ def iniciar_db():
         _garantir_colunas_digest(conn)
         _garantir_coluna_situacao(conn)
         _garantir_coluna_feedback(conn)
+        _garantir_colunas_lista(conn)
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_vagas_digest_pendente "
             "ON vagas_vistas (perfil, digest_pendente)"
@@ -248,13 +261,15 @@ def salvar_vaga(job, perfil_chave: str = "", digest_pendente: bool = False, expl
             """
             INSERT OR IGNORE INTO vagas_vistas
                 (id, titulo, empresa, local, link, site, chave_secundaria, publicado_em,
-                 modalidade, relevancia, perfil, digest_pendente, exploratoria, situacao)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 modalidade, relevancia, perfil, digest_pendente, exploratoria, situacao,
+                 prazo_inscricao, lacunas)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 job.id, job.titulo, job.empresa, job.local, job.link, job.site,
                 job.chave_secundaria, job.publicado_em, job.modalidade,
                 job.relevancia, perfil_chave, int(digest_pendente), int(exploratoria), "nova",
+                job.prazo_inscricao, ", ".join(job.encaixe()[1]),
             ),
         )
 
@@ -302,6 +317,33 @@ def obter_vagas_pendentes_digest(perfil_chave: str) -> list[tuple]:
             (perfil_chave,),
         )
         return cursor.fetchall()
+
+
+def obter_lista_do_dia(perfil_chave: str) -> list[dict]:
+    """Mesma fila de obter_vagas_pendentes_digest, com os campos que a
+    lista do dia mostra (ver montar_lista_do_dia em notifier/telegram.py).
+    A ordem final (prazo urgente antes da nota) é decidida lá."""
+    with _conectar() as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute(
+            """
+            SELECT id, titulo, empresa, local, link, site, modalidade, relevancia,
+                   exploratoria, prazo_inscricao, lacunas
+            FROM vagas_vistas
+            WHERE perfil = ? AND digest_pendente = 1
+            ORDER BY relevancia DESC, encontrada_em ASC
+            """,
+            (perfil_chave,),
+        )
+        return [dict(linha) for linha in cursor.fetchall()]
+
+
+def obter_link(job_id: str) -> str | None:
+    """Link da vaga pelo id — o botão do Telegram só carrega o id (limite
+    de 64 bytes do callback_data), e a planilha acha a linha pelo link."""
+    with _conectar() as conn:
+        linha = conn.execute("SELECT link FROM vagas_vistas WHERE id = ?", (job_id,)).fetchone()
+    return linha[0] if linha else None
 
 
 def marcar_digest_enviado(perfil_chave: str):
