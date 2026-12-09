@@ -74,12 +74,21 @@ COLUNAS = [
     # outras fica vazia. É o texto do anúncio, que o card de busca não traz
     # e sem o qual não dá pra escrever candidatura personalizada.
     "descricao",
-    # Encaixe com o currículo (ver Job.encaixe e REQUISITOS_QUE_TEM em
-    # config.py). Separado por vírgula, vazio sem descrição. "lacunas" é a
-    # que dá pra contar na planilha: qual falta trava mais candidatura.
-    "tem",
+    # O que a vaga pede e falta no currículo (ver Job.encaixe e
+    # REQUISITOS_QUE_TEM em config.py), separado por vírgula; vazio sem
+    # descrição. Dá pra contar na planilha qual falta trava mais
+    # candidatura. Dez/2026: saiu o "tem" — o que você já tem não pede
+    # ação, e a planilha precisava de menos coluna.
     "lacunas",
 ]
+
+# A versão antiga do Apps Script grava as colunas POR POSIÇÃO, e a planilha
+# do usuário tem as colunas dele logo depois de "descricao" ("Fiz
+# inscrição?", "Negou"...). MEDIDO (dez/2026): "tem" e "lacunas" caíam
+# dentro dessas caixinhas. O que vem depois de "descricao" vai em "extras",
+# que só a versão nova lê — e ela grava por nome (ver doPost).
+_SO_POR_NOME = ["lacunas"]
+_COLUNAS_POR_POSICAO = [c for c in COLUNAS if c not in _SO_POR_NOME]
 
 
 def montar_linha(
@@ -101,7 +110,7 @@ def montar_linha(
     some no Telegram: no chat dá pra ver que chegou, não POR QUE chegou
     daquele jeito.
     """
-    tem, lacunas = job.encaixe()
+    _, lacunas = job.encaixe()
     return {
         # Data em que o RADAR achou a vaga (UTC, como o resto do projeto —
         # o workflow roda em UTC). Diferente de publicado_em, que é o que a
@@ -121,7 +130,6 @@ def montar_linha(
         "prazo_inscricao": job.prazo_inscricao,
         "link": job.link,
         "descricao": descricao,
-        "tem": ", ".join(tem),
         "lacunas": ", ".join(lacunas),
     }
 
@@ -141,7 +149,8 @@ def exportar_vaga(
 
     payload = {
         "token": SHEETS_TOKEN,
-        "colunas": COLUNAS,
+        "colunas": _COLUNAS_POR_POSICAO,
+        "extras": _SO_POR_NOME,
         "linha": montar_linha(job, perfil_nome, canal, motivo, exploratoria, descricao),
     }
 
@@ -214,4 +223,72 @@ def atualizar_vaga(link: str, valores: dict) -> bool:
             "(o Apps Script publicado tem a ação 'atualizar'?)"
         )
         return False
+    return True
+
+
+def _post_acao(acao: str, timeout: int) -> dict | None:
+    """POST de uma ação sem dados de vaga ("agenda", "arquivar"). Devolve o
+    corpo da resposta só se ela veio com ok; None em qualquer falha, sem
+    levantar (mesma regra de ouro do resto do módulo). Nunca loga URL."""
+    if not SHEETS_WEBHOOK_URL or not SHEETS_TOKEN:
+        return None
+    try:
+        resposta = requests.post(
+            SHEETS_WEBHOOK_URL, json={"token": SHEETS_TOKEN, "acao": acao}, timeout=timeout
+        )
+        resposta.raise_for_status()
+        corpo = resposta.json()
+    except requests.HTTPError as e:
+        status = e.response.status_code if e.response is not None else None
+        logger.warning(f"Planilha: ação '{acao}' falhou (HTTP {status}).")
+        return None
+    except (requests.RequestException, ValueError) as e:
+        logger.warning(f"Planilha: ação '{acao}' falhou ({type(e).__name__}).")
+        return None
+    if not isinstance(corpo, dict) or not corpo.get("ok"):
+        erro = corpo.get("erro", "resposta inesperada") if isinstance(corpo, dict) else "resposta inesperada"
+        logger.warning(
+            f"Planilha: ação '{acao}' recusada: {erro} "
+            "(o Apps Script publicado é a versão nova?)"
+        )
+        return None
+    return corpo
+
+
+def parsear_sessoes(corpo: dict) -> list[datetime] | None:
+    """Início de cada horário de inscrição da resposta da ação "agenda".
+    None se a resposta não tiver o formato esperado. Função pura."""
+    sessoes = corpo.get("sessoes")
+    if not isinstance(sessoes, list):
+        return None
+    inicios = []
+    for sessao in sessoes:
+        try:
+            inicio = datetime.fromisoformat(str(sessao["inicio"]).replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if inicio.tzinfo is None:
+            continue
+        inicios.append(inicio)
+    return inicios
+
+
+def sessoes_de_inscricao() -> list[datetime] | None:
+    """Horários de inscrição na agenda do usuário (de ontem a daqui a 2
+    dias), lidos pelo Apps Script. Lista vazia = não tem horário marcado;
+    None = não deu pra ler a agenda (quem chama usa o horário padrão)."""
+    corpo = _post_acao("agenda", timeout=30)
+    return parsear_sessoes(corpo) if corpo is not None else None
+
+
+def arquivar_antigas() -> bool:
+    """Pede ao Apps Script pra mover as vagas velhas ou já decididas pra
+    aba "Arquivo" (ver arquivarAntigas no .gs). Best-effort."""
+    corpo = _post_acao("arquivar", timeout=120)
+    if corpo is None:
+        return False
+    logger.info(
+        f"Planilha enxugada: {corpo.get('movidas', 0)} vaga(s) foram pro Arquivo, "
+        f"{corpo.get('ficaram', 0)} ficaram na aba principal."
+    )
     return True

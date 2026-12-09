@@ -105,7 +105,11 @@ def test_exportar_envia_payload_esperado(monkeypatch):
     monkeypatch.setattr(sheets.requests, "post", _post)
     assert exportar_vaga(_job(), perfil_nome="Brasil", canal="imediata", motivo="Cargo forte") is True
     assert capturado["json"]["token"] == "segredo"
-    assert capturado["json"]["colunas"] == COLUNAS
+    # Por posição vai só até "descricao": a versão antiga do Apps Script
+    # gravava "tem"/"lacunas" nas caixinhas "Fiz inscrição?"/"Negou".
+    assert capturado["json"]["colunas"] == COLUNAS[:COLUNAS.index("descricao") + 1]
+    assert capturado["json"]["extras"] == ["lacunas"]
+    assert set(capturado["json"]["linha"]) == set(COLUNAS)
     assert capturado["json"]["linha"]["link"] == "https://teste.invalido/vaga/1"
 
 

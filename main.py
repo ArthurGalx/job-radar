@@ -10,6 +10,14 @@ from config import (
     MODO_LISTA_DO_DIA,
     TAMANHO_LISTA_DO_DIA,
     DIAS_PRAZO_URGENTE,
+    ANTECEDENCIA_LISTA_HORAS,
+    BONUS_LISTA_POR_FONTE,
+    META_INSCRICOES_POR_SESSAO,
+    SESSOES_PADRAO,
+    VITRINE_DESTAQUES,
+    VITRINE_DIARIA,
+    VITRINE_HORA_LOCAL,
+    VITRINE_MAX_LINHAS,
     DIGEST_HORA_UTC,
     FONTES_COM_DESCRICAO,
     INTERVALO_MINUTOS,
@@ -26,17 +34,25 @@ from database.database import (
     obter_link,
     obter_lista_do_dia,
     obter_vagas_pendentes_digest,
+    obter_vitrine,
     salvar_vaga,
 )
 from notifier.telegram import (
     enviar_digest,
     enviar_lista_do_dia,
     enviar_mensagem,
+    enviar_vitrine,
     notificar_vaga,
     notificar_vaga_exploratoria,
     processar_feedback_pendente,
 )
-from exporters.sheets import atualizar_vaga, exportar_vaga, valores_da_acao
+from exporters.sheets import (
+    arquivar_antigas,
+    atualizar_vaga,
+    exportar_vaga,
+    sessoes_de_inscricao,
+    valores_da_acao,
+)
 from job import _normalizar
 from scrapers.descricao_gupy import buscar_descricao as descricao_gupy, buscar_endereco, buscar_prazo
 from scrapers.descricao_solides import buscar_descricao as descricao_solides
@@ -44,6 +60,14 @@ from scrapers.descricao_linkedin import buscar_descricao as descricao_linkedin
 from utils.geo import distancia_de_coordenadas, distancia_km
 from perfis import FREQUENCIA_ALTA, PERFIS, Perfil
 from utils.filtro import filtrar_vagas
+from utils.sessoes import (
+    DIAS_DA_SEMANA,
+    descrever_sessao,
+    proxima_sessao,
+    sessao_da_vez,
+    sessoes_padrao,
+    tem_sessao_no_dia,
+)
 from logger import get_logger
 
 logger = get_logger()
@@ -305,6 +329,14 @@ def _enviar_digest_diario(perfil: Perfil):
     horário exato que pode não voltar a bater certo (ex: workflow atrasado
     pelo GitHub Actions naquele dia).
     """
+    if MODO_LISTA_DO_DIA:
+        agora = datetime.now(_FUSO_BRASILIA)
+        sessoes = _horarios_de_inscricao(agora)
+        _enviar_lista_da_sessao(perfil, agora, sessoes)
+        if VITRINE_DIARIA:
+            _enviar_vitrine_do_dia(perfil, agora, sessoes)
+        return
+
     chave = f"digest_ultimo_dia_{perfil.chave}"
     hoje = date.today()
     agora = datetime.now(timezone.utc)
@@ -327,25 +359,17 @@ def _enviar_digest_diario(perfil: Perfil):
     if not (horario_certo or atrasado):
         return
 
-    if MODO_LISTA_DO_DIA:
-        vagas_pendentes = obter_lista_do_dia(perfil.chave)
-        enviar = lambda: enviar_lista_do_dia(  # noqa: E731
-            vagas_pendentes, perfil.nome, TAMANHO_LISTA_DO_DIA, DIAS_PRAZO_URGENTE
-        )
-    else:
-        vagas_pendentes = obter_vagas_pendentes_digest(perfil.chave)
-        enviar = lambda: enviar_digest(vagas_pendentes, perfil.nome)  # noqa: E731
+    vagas_pendentes = obter_vagas_pendentes_digest(perfil.chave)
     if not vagas_pendentes:
         # Marca mesmo sem vaga nenhuma — senão o "atrasado" acima dispara
         # todo ciclo seguinte até aparecer alguma vaga pendente de novo.
         definir_metadado(chave, hoje.isoformat())
         return
 
-    if enviar():
+    if enviar_digest(vagas_pendentes, perfil.nome):
         marcar_digest_enviado(perfil.chave)
         definir_metadado(chave, hoje.isoformat())
-        tipo = "Lista do dia" if MODO_LISTA_DO_DIA else "Digest diário"
-        logger.info(f"[{perfil.nome}] {tipo} enviado: {len(vagas_pendentes)} vaga(s) na fila.")
+        logger.info(f"[{perfil.nome}] Digest diário enviado: {len(vagas_pendentes)} vaga(s) na fila.")
     else:
         # Não marca metadado nem limpa a fila — tenta de novo no próximo
         # ciclo (ver enviar_digest/marcar_digest_enviado: preferir duplicar
@@ -354,6 +378,104 @@ def _enviar_digest_diario(perfil: Perfil):
             f"[{perfil.nome}] Falha ao enviar digest diário ({len(vagas_pendentes)} vaga(s) "
             "pendentes) - tenta de novo no próximo ciclo."
         )
+
+
+def _horarios_de_inscricao(agora: datetime) -> list[datetime]:
+    """Horários de inscrição da agenda (ontem até depois de amanhã, ver
+    _sessoesDeInscricao no Apps Script) ou, se a agenda não responder, os
+    de SESSOES_PADRAO da próxima semana."""
+    sessoes = sessoes_de_inscricao()
+    if sessoes is None:
+        sessoes = sessoes_padrao(agora.date(), SESSOES_PADRAO, dias=8)
+    return sessoes
+
+
+def _enviar_lista_da_sessao(perfil: Perfil, agora: datetime | None = None,
+                            sessoes: list[datetime] | None = None):
+    """Lista de vagas antes de cada horário de inscrição da agenda (ver
+    utils/sessoes.py e SESSOES_PADRAO em config.py). Uma lista por horário:
+    o início do último horário atendido fica em metadados.
+
+    Junta tudo que ficou na fila desde a lista anterior (2 a 5 dias de
+    ciclos) e manda as melhores, na ordem em que vale se inscrever. As que
+    não couberem ficam só na planilha, como na lista diária."""
+    agora = agora or datetime.now(_FUSO_BRASILIA)
+    if sessoes is None:
+        sessoes = _horarios_de_inscricao(agora)
+    inicio = sessao_da_vez(sessoes, agora, timedelta(hours=ANTECEDENCIA_LISTA_HORAS))
+    if inicio is None:
+        return
+
+    chave = f"lista_sessao_{perfil.chave}"
+    # Em UTC: o mesmo horário vindo da agenda (UTC) ou do padrão (Brasília)
+    # tem que dar a mesma marca, senão um ciclo sem agenda repete a lista.
+    marca = inicio.astimezone(timezone.utc).isoformat()
+    if obter_metadado(chave) == marca:
+        return
+
+    vagas_pendentes = obter_lista_do_dia(perfil.chave)
+    inicio_local = inicio.astimezone(_FUSO_BRASILIA)
+    titulo = f"Inscrições de hoje — {inicio_local:%H}h{inicio_local:%M}"
+    if not enviar_lista_do_dia(
+        vagas_pendentes, titulo, TAMANHO_LISTA_DO_DIA, DIAS_PRAZO_URGENTE,
+        bonus_por_fonte=BONUS_LISTA_POR_FONTE, meta=META_INSCRICOES_POR_SESSAO,
+    ):
+        # Não marca nem limpa a fila: tenta de novo no próximo ciclo (mesma
+        # regra do digest — preferir duplicar a perder vaga).
+        logger.warning(
+            f"[{perfil.nome}] Falha ao enviar a lista da sessão ({len(vagas_pendentes)} vaga(s)) "
+            "- tenta de novo no próximo ciclo."
+        )
+        return
+
+    marcar_digest_enviado(perfil.chave)
+    definir_metadado(chave, marca)
+    logger.info(f"[{perfil.nome}] Lista da sessão enviada: {len(vagas_pendentes)} vaga(s) na fila.")
+    # Planilha enxuta: vaga velha ou já decidida vai pra aba Arquivo, duas
+    # vezes por semana, junto com a lista. Best-effort.
+    arquivar_antigas()
+
+
+_FORMATO_ENCONTRADA_EM = "%Y-%m-%d %H:%M:%S"  # CURRENT_TIMESTAMP do SQLite, em UTC
+
+
+def _enviar_vitrine_do_dia(perfil: Perfil, agora: datetime, sessoes: list[datetime]):
+    """Uma vez por dia, nos dias SEM horário de inscrição: as vagas novas
+    desde a vitrine anterior, num formato pra olhar rápido (ver
+    VITRINE_DIARIA em config.py). Não mexe na fila — quem limpa a fila é a
+    lista do horário de inscrição.
+
+    A marca em metadados é o instante do último envio, em UTC e no formato
+    de encontrada_em: serve tanto pra "já mandei hoje" quanto pra "vagas
+    depois de quando". Em dia de inscrição a marca não anda, então a
+    vitrine seguinte pega o que sobrou na fila depois da lista."""
+    chave = f"vitrine_ultima_{perfil.chave}"
+    ultima = obter_metadado(chave)
+    hoje = agora.astimezone(_FUSO_BRASILIA).date()
+    if ultima:
+        ultima_local = datetime.strptime(ultima, _FORMATO_ENCONTRADA_EM).replace(
+            tzinfo=timezone.utc).astimezone(_FUSO_BRASILIA)
+        if ultima_local.date() == hoje:
+            return
+    if agora.astimezone(_FUSO_BRASILIA).hour < VITRINE_HORA_LOCAL:
+        return
+    if tem_sessao_no_dia(sessoes, hoje):
+        return
+
+    agora_utc = agora.astimezone(timezone.utc)
+    desde = ultima or (agora_utc - timedelta(days=1)).strftime(_FORMATO_ENCONTRADA_EM)
+    vagas = obter_vitrine(perfil.chave, desde)
+    if vagas:
+        proxima = proxima_sessao(sessoes, agora)
+        titulo = f"Vitrine de {DIAS_DA_SEMANA[hoje.weekday()]}, {hoje:%d/%m}"
+        if not enviar_vitrine(
+            vagas, titulo, VITRINE_DESTAQUES, VITRINE_MAX_LINHAS,
+            proxima=descrever_sessao(proxima, hoje) if proxima else None, hoje=hoje,
+        ):
+            logger.warning(f"[{perfil.nome}] Falha ao enviar a vitrine - tenta de novo no próximo ciclo.")
+            return
+        logger.info(f"[{perfil.nome}] Vitrine enviada: {len(vagas)} vaga(s) nova(s).")
+    definir_metadado(chave, agora_utc.strftime(_FORMATO_ENCONTRADA_EM))
 
 
 def ciclo_de_busca(perfil: Perfil):

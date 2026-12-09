@@ -319,6 +319,14 @@ def obter_vagas_pendentes_digest(perfil_chave: str) -> list[tuple]:
         return cursor.fetchall()
 
 
+# Vaga que você já resolveu por um botão (na vitrine, antes da lista) não
+# volta na lista.
+_SITUACOES_RESOLVIDAS = ("inscrito", "pulada")
+
+_CAMPOS_LISTA = """id, titulo, empresa, local, link, site, modalidade, relevancia,
+                   exploratoria, prazo_inscricao, lacunas"""
+
+
 def obter_lista_do_dia(perfil_chave: str) -> list[dict]:
     """Mesma fila de obter_vagas_pendentes_digest, com os campos que a
     lista do dia mostra (ver montar_lista_do_dia em notifier/telegram.py).
@@ -326,14 +334,33 @@ def obter_lista_do_dia(perfil_chave: str) -> list[dict]:
     with _conectar() as conn:
         conn.row_factory = sqlite3.Row
         cursor = conn.execute(
-            """
-            SELECT id, titulo, empresa, local, link, site, modalidade, relevancia,
-                   exploratoria, prazo_inscricao, lacunas
+            f"""
+            SELECT {_CAMPOS_LISTA}
             FROM vagas_vistas
             WHERE perfil = ? AND digest_pendente = 1
+              AND COALESCE(situacao, 'nova') NOT IN (?, ?)
             ORDER BY relevancia DESC, encontrada_em ASC
             """,
-            (perfil_chave,),
+            (perfil_chave, *_SITUACOES_RESOLVIDAS),
+        )
+        return [dict(linha) for linha in cursor.fetchall()]
+
+
+def obter_vitrine(perfil_chave: str, desde_utc: str) -> list[dict]:
+    """Vagas da fila encontradas depois de `desde_utc` ('AAAA-MM-DD
+    HH:MM:SS', o formato de encontrada_em), melhores primeiro — ver
+    _enviar_vitrine_do_dia em main.py. Só lê: a fila continua igual."""
+    with _conectar() as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute(
+            f"""
+            SELECT {_CAMPOS_LISTA}
+            FROM vagas_vistas
+            WHERE perfil = ? AND digest_pendente = 1 AND encontrada_em > ?
+              AND COALESCE(situacao, 'nova') NOT IN (?, ?)
+            ORDER BY relevancia DESC, encontrada_em ASC
+            """,
+            (perfil_chave, desde_utc, *_SITUACOES_RESOLVIDAS),
         )
         return [dict(linha) for linha in cursor.fetchall()]
 
