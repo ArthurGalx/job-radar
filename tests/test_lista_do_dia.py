@@ -12,9 +12,12 @@ import pytest
 from database import database
 from exporters.sheets import valores_da_acao
 from job import Job
+from notifier import telegram
 from notifier.telegram import (
     _parsear_acao,
     _teclado_apos_acao,
+    enviar_lista_do_dia,
+    link_recrutador,
     montar_lista_do_dia,
     selecionar_lista_do_dia,
 )
@@ -63,24 +66,73 @@ def test_prazo_nao_urgente_nao_muda_ordem(prazo):
     assert escolhidas[0]["id"] == "id1"
 
 
+def test_bonus_do_canal_passa_linkedin_e_ats_na_frente_da_gupy():
+    vagas = [_vaga(1, 9, site="Gupy"), _vaga(2, 8, site="LinkedIn"), _vaga(3, 7, site="ATS"), _vaga(4, 6)]
+    escolhidas = selecionar_lista_do_dia(vagas, 4, 3, hoje=_HOJE,
+                                         bonus_por_fonte={"LinkedIn": 2, "ATS": 2})
+    assert [v["id"] for v in escolhidas] == ["id2", "id1", "id3", "id4"]
+
+
+def test_prazo_urgente_vence_o_bonus_do_canal():
+    vagas = [_vaga(1, 9, site="LinkedIn"), _vaga(2, 6, prazo="2026-12-04")]
+    escolhidas = selecionar_lista_do_dia(vagas, 2, 3, hoje=_HOJE, bonus_por_fonte={"LinkedIn": 2})
+    assert [v["id"] for v in escolhidas] == ["id2", "id1"]
+
+
+def test_prazo_vencido_sai_da_lista():
+    vagas = [_vaga(1, 9, prazo="2026-12-02"), _vaga(2, 7), _vaga(3, 6, prazo="2026-12-03")]
+    escolhidas = selecionar_lista_do_dia(vagas, 5, 3, hoje=_HOJE)
+    assert [v["id"] for v in escolhidas] == ["id3", "id2"]
+
+
+def test_lista_so_com_prazo_vencido_nao_manda_nada(monkeypatch):
+    enviadas = []
+    monkeypatch.setattr(telegram, "enviar_mensagem", lambda *a, **k: enviadas.append(a) or True)
+    assert enviar_lista_do_dia([_vaga(1, prazo="2020-01-01")], "Teste", 5, 3) is True
+    assert enviadas == []
+
+
 # --- montar_lista_do_dia ----------------------------------------------------
 
 def test_texto_tem_cabecalho_vagas_e_rodape():
     escolhidas = [_vaga(1, prazo="2026-12-05", lacunas="Jira/Confluence"), _vaga(2, site="ATS")]
-    texto, _ = montar_lista_do_dia(escolhidas, 12, "Brasil")
+    texto, _ = montar_lista_do_dia(escolhidas, 12, "Inscrições de hoje — 20h15", meta=5)
 
-    assert "Lista do dia — Brasil" in texto
-    assert "2 de 12 vaga(s) nova(s)" in texto
+    assert "<b>Inscrições de hoje — 20h15</b>" in texto
+    assert "2 de 12 vaga(s) desde a última lista" in texto
+    assert "Meta: 5 inscrições." in texto
     assert '<a href="https://teste.invalido/vaga/1">Product Owner 1</a> — Empresa 1' in texto
     assert "⏱ Gupy: formulário longo + testes" in texto
     assert "⏱ formulário curto" in texto
     assert "🗓 até 05/12" in texto
     assert "⚠️ falta Jira/Confluence" in texto
+    assert texto.count("achar recrutador</a>") == 2
     assert "As outras 10 estão na planilha." in texto
 
 
+def test_sem_meta_nao_fala_de_meta():
+    texto, _ = montar_lista_do_dia([_vaga(1)], 1, "Inscrições de hoje — 20h00")
+    assert "Meta" not in texto
+
+
+def test_link_recrutador():
+    link = link_recrutador("P&G Brasil")
+    assert link.startswith("https://www.linkedin.com/search/results/people/?keywords=")
+    assert "P%26G%20Brasil" in link
+    assert "recruiter" in link
+
+
+@pytest.mark.parametrize("empresa", ["", None, "Confidencial", "Não informado"])
+def test_sem_empresa_nao_tem_link_recrutador(empresa):
+    assert link_recrutador(empresa) is None
+    vaga = _vaga(1)
+    vaga["empresa"] = empresa
+    texto, _ = montar_lista_do_dia([vaga], 1, "Teste")
+    assert "achar recrutador" not in texto
+
+
 def test_sem_sobra_nao_fala_das_outras():
-    texto, _ = montar_lista_do_dia([_vaga(1)], 1, "Brasil")
+    texto, _ = montar_lista_do_dia([_vaga(1)], 1, "Teste")
     assert "As outras" not in texto
 
 
@@ -131,7 +183,7 @@ def test_teclado_apos_acao_troca_so_a_linha_da_vaga():
 
 
 def test_teclado_apos_pular():
-    _, teclado = montar_lista_do_dia([_vaga(1)], 1, "Brasil")
+    _, teclado = montar_lista_do_dia([_vaga(1)], 1, "Teste")
     novo = _teclado_apos_acao(teclado, "id1", "pulada")
     assert novo["inline_keyboard"][0][0]["text"] == "⏭️ 1 pulada"
 

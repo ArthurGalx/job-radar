@@ -215,3 +215,71 @@ def atualizar_vaga(link: str, valores: dict) -> bool:
         )
         return False
     return True
+
+
+def _post_acao(acao: str, timeout: int) -> dict | None:
+    """POST de uma ação sem dados de vaga ("agenda", "arquivar"). Devolve o
+    corpo da resposta só se ela veio com ok; None em qualquer falha, sem
+    levantar (mesma regra de ouro do resto do módulo). Nunca loga URL."""
+    if not SHEETS_WEBHOOK_URL or not SHEETS_TOKEN:
+        return None
+    try:
+        resposta = requests.post(
+            SHEETS_WEBHOOK_URL, json={"token": SHEETS_TOKEN, "acao": acao}, timeout=timeout
+        )
+        resposta.raise_for_status()
+        corpo = resposta.json()
+    except requests.HTTPError as e:
+        status = e.response.status_code if e.response is not None else None
+        logger.warning(f"Planilha: ação '{acao}' falhou (HTTP {status}).")
+        return None
+    except (requests.RequestException, ValueError) as e:
+        logger.warning(f"Planilha: ação '{acao}' falhou ({type(e).__name__}).")
+        return None
+    if not isinstance(corpo, dict) or not corpo.get("ok"):
+        erro = corpo.get("erro", "resposta inesperada") if isinstance(corpo, dict) else "resposta inesperada"
+        logger.warning(
+            f"Planilha: ação '{acao}' recusada: {erro} "
+            "(o Apps Script publicado é a versão nova?)"
+        )
+        return None
+    return corpo
+
+
+def parsear_sessoes(corpo: dict) -> list[datetime] | None:
+    """Início de cada horário de inscrição da resposta da ação "agenda".
+    None se a resposta não tiver o formato esperado. Função pura."""
+    sessoes = corpo.get("sessoes")
+    if not isinstance(sessoes, list):
+        return None
+    inicios = []
+    for sessao in sessoes:
+        try:
+            inicio = datetime.fromisoformat(str(sessao["inicio"]).replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if inicio.tzinfo is None:
+            continue
+        inicios.append(inicio)
+    return inicios
+
+
+def sessoes_de_inscricao() -> list[datetime] | None:
+    """Horários de inscrição na agenda do usuário (de ontem a daqui a 2
+    dias), lidos pelo Apps Script. Lista vazia = não tem horário marcado;
+    None = não deu pra ler a agenda (quem chama usa o horário padrão)."""
+    corpo = _post_acao("agenda", timeout=30)
+    return parsear_sessoes(corpo) if corpo is not None else None
+
+
+def arquivar_antigas() -> bool:
+    """Pede ao Apps Script pra mover as vagas velhas ou já decididas pra
+    aba "Arquivo" (ver arquivarAntigas no .gs). Best-effort."""
+    corpo = _post_acao("arquivar", timeout=120)
+    if corpo is None:
+        return False
+    logger.info(
+        f"Planilha enxugada: {corpo.get('movidas', 0)} vaga(s) foram pro Arquivo, "
+        f"{corpo.get('ficaram', 0)} ficaram na aba principal."
+    )
+    return True

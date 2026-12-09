@@ -9,7 +9,7 @@
 ![Playwright](https://img.shields.io/badge/Playwright-Scraping-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-Banco%20versionado-07405E?style=for-the-badge&logo=sqlite&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-Cron-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
-![Tests](https://img.shields.io/badge/testes-292%20passing-success?style=for-the-badge)
+![Tests](https://img.shields.io/badge/testes-327%20passing-success?style=for-the-badge)
 ![Status](https://img.shields.io/badge/status-em%20produção-success?style=for-the-badge)
 
 **Autora:** Liliam Kezia Oliveira Souza
@@ -43,7 +43,7 @@ A concentração em LinkedIn é um risco medido, não ignorado: o endpoint usado
 
 <!-- ![Notificação no Telegram](assets/screenshots/notificacao.png) -->
 
-Vaga de alta relevância chega na hora, com motivo da aprovação, nível e link. O resto do dia entra num resumo único, ranqueado — sem virar spam.
+Nada chega na hora: umas 3h antes de cada horário de inscrição marcado no Google Agenda, chega **uma lista** com as melhores vagas desde a lista anterior, na ordem em que vale se inscrever (prazo vencendo primeiro, depois LinkedIn e páginas de vaga das empresas). Cada vaga traz link pra achar o recrutador no LinkedIn e botões ✅ Me inscrevi / ⏭️ Pular que atualizam a planilha. Na planilha, vaga velha ou já decidida vai sozinha pra aba Arquivo.
 
 ---
 
@@ -75,7 +75,7 @@ Vaga de alta relevância chega na hora, com motivo da aprovação, nível e link
 - **Score de relevância sem ML:** 5 eixos (cargo, senioridade, local, afinidade, barreira), calibrados contra vagas reais — não chutados. Afinidade e barreira comparam o que a vaga PEDE com o que o candidato TEM, lendo a descrição completa do anúncio.
 - **Zero infraestrutura:** GitHub Actions como motor de cron, SQLite como banco — versionado no próprio Git, o histórico de vagas já vistas *é* o commit.
 - **Resiliente:** nunca marca vaga como "vista" sem confirmar que a notificação saiu; alerta automático se metade das fontes falhar num ciclo; heartbeat diário confirmando que o robô ainda está de pé.
-- **292 testes automatizados em CI:** cada caso documenta um bug real já corrigido nesta base — não é cenário hipotético, é regressão registrada.
+- **327 testes automatizados em CI:** cada caso documenta um bug real já corrigido nesta base — não é cenário hipotético, é regressão registrada.
 
 ## 📁 Estrutura do repositório
 
@@ -90,11 +90,11 @@ obradar/
 ├── database/
 │ └── database.py ← SQLite: dedup, fila de digest, metadados
 ├── notifier/
-│ └── telegram.py ← lista do dia com botões ✅/⏭️, digest, botão 👍/👎
+│ └── telegram.py ← lista dos horários de inscrição com botões ✅/⏭️, digest, botão 👍/👎
 ├── scrapers/ ← um módulo por fonte (LinkedIn, Gupy, Indeed...)
 ├── utils/
 │ └── filtro.py
-├── tests/ ← 292 casos, roda em CI a cada push
+├── tests/ ← 327 casos, roda em CI a cada push
 ├── data/
 │ └── jobs.db ← banco versionado (histórico de dedup)
 └── .github/workflows/
@@ -123,7 +123,7 @@ python main.py --perfil brasil internacional --once
 pytest tests/ -v
 ```
 
-292 casos parametrizados, cobrindo a camada de filtro, o parsing de callback do Telegram e o relatório de precisão — todos rodando automaticamente a cada push via GitHub Actions.
+327 casos parametrizados, cobrindo a camada de filtro, o parsing de callback do Telegram e o relatório de precisão — todos rodando automaticamente a cada push via GitHub Actions.
 
 ---
 

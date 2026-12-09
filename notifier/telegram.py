@@ -2,6 +2,7 @@
 import html
 import json
 from datetime import date
+from urllib.parse import quote
 
 import requests
 
@@ -269,22 +270,55 @@ def _prazo_urgente(prazo_iso: str | None, hoje: date, dias: int) -> bool:
         return False
 
 
+def _prazo_vencido(prazo_iso: str | None, hoje: date) -> bool:
+    if not prazo_iso:
+        return False
+    try:
+        return date.fromisoformat(prazo_iso) < hoje
+    except ValueError:
+        return False
+
+
 def selecionar_lista_do_dia(vagas: list[dict], tamanho: int, dias_urgente: int,
-                            hoje: date | None = None) -> list[dict]:
-    """As `tamanho` melhores: prazo vencendo nos próximos `dias_urgente`
-    dias vem primeiro, depois a nota. `vagas` já chega da mais relevante
-    pra menos (ver obter_lista_do_dia), e sorted() é estável."""
+                            hoje: date | None = None,
+                            bonus_por_fonte: dict[str, int] | None = None) -> list[dict]:
+    """As `tamanho` melhores, na ordem em que vale se inscrever: prazo
+    vencendo nos próximos `dias_urgente` dias primeiro, depois a nota somada
+    ao bônus do canal (ver BONUS_LISTA_POR_FONTE em config.py). Vaga com
+    prazo já vencido sai. `vagas` já chega da mais relevante pra menos (ver
+    obter_lista_do_dia), e sorted() é estável."""
     hoje = hoje or date.today()
+    bonus_por_fonte = bonus_por_fonte or {}
+    abertas = [v for v in vagas if not _prazo_vencido(v.get("prazo_inscricao"), hoje)]
     ordenadas = sorted(
-        vagas,
-        key=lambda v: not _prazo_urgente(v.get("prazo_inscricao"), hoje, dias_urgente),
+        abertas,
+        key=lambda v: (
+            not _prazo_urgente(v.get("prazo_inscricao"), hoje, dias_urgente),
+            -((v.get("relevancia") or 0) + bonus_por_fonte.get(v.get("site") or "", 0)),
+        ),
     )
     return ordenadas[:tamanho]
 
 
+# Empresa que não diz quem é não tem recrutador pra achar.
+_EMPRESAS_SEM_NOME = {"", "confidencial", "nao informado", "não informado", "empresa confidencial"}
+
+
+def link_recrutador(empresa: str | None) -> str | None:
+    """Busca de pessoas do LinkedIn por quem recruta na empresa. MEDIDO no
+    Gmail (dez/2026): das entrevistas com gente, a da Pilar veio depois de
+    conectar com a recrutadora — falar com quem contrata pesa mais que o
+    site da vaga."""
+    nome = (empresa or "").strip()
+    if nome.lower() in _EMPRESAS_SEM_NOME:
+        return None
+    termos = f'{nome} (recruiter OR recrutador OR recrutadora OR "talent acquisition")'
+    return "https://www.linkedin.com/search/results/people/?keywords=" + quote(termos)
+
+
 def montar_lista_do_dia(escolhidas: list[dict], total_pendentes: int,
-                        rotulo_perfil: str) -> tuple[str, dict]:
-    """Texto e teclado da lista do dia. Função pura — é a parte testada.
+                        titulo: str, meta: int | None = None) -> tuple[str, dict]:
+    """Texto e teclado da lista. Função pura — é a parte testada.
 
     Um botão por ação por vaga, numerados igual à lista. O callback_data
     leva só o id ("ac|i|<id>"): o limite do Telegram é 64 bytes."""
@@ -315,6 +349,9 @@ def montar_lista_do_dia(escolhidas: list[dict], total_pendentes: int,
         )
         if extras:
             bloco += "\n" + e(" · ".join(extras))
+        recrutador = link_recrutador(v.get("empresa"))
+        if recrutador:
+            bloco += f'\n🔎 <a href="{html.escape(recrutador)}">achar recrutador</a>'
         blocos.append(bloco)
         teclado.append([
             {"text": f"✅ {n} Me inscrevi", "callback_data": f"ac|i|{v['id']}"},
@@ -322,9 +359,11 @@ def montar_lista_do_dia(escolhidas: list[dict], total_pendentes: int,
         ])
 
     cabecalho = (
-        f"📋 <b>Lista do dia — {html.escape(rotulo_perfil, quote=False)}</b>\n"
-        f"{len(escolhidas)} de {total_pendentes} vaga(s) nova(s)"
+        f"📋 <b>{html.escape(titulo, quote=False)}</b>\n"
+        f"{len(escolhidas)} de {total_pendentes} vaga(s) desde a última lista"
     )
+    if meta:
+        cabecalho += f"\nVá na ordem, de cima pra baixo. Meta: {meta} inscrições."
     restantes = total_pendentes - len(escolhidas)
     rodape = []
     if restantes > 0:
@@ -336,14 +375,19 @@ def montar_lista_do_dia(escolhidas: list[dict], total_pendentes: int,
     return texto, {"inline_keyboard": teclado}
 
 
-def enviar_lista_do_dia(vagas: list[dict], rotulo_perfil: str, tamanho: int,
-                        dias_urgente: int) -> bool:
+def enviar_lista_do_dia(vagas: list[dict], titulo: str, tamanho: int, dias_urgente: int,
+                        bonus_por_fonte: dict[str, int] | None = None,
+                        meta: int | None = None) -> bool:
     """True só se a mensagem saiu — o chamador só limpa a fila com True
     (mesma regra do digest: duplicar é aceitável, perder não)."""
     if not vagas:
         return True
-    escolhidas = selecionar_lista_do_dia(vagas, tamanho, dias_urgente)
-    texto, teclado = montar_lista_do_dia(escolhidas, len(vagas), rotulo_perfil)
+    escolhidas = selecionar_lista_do_dia(vagas, tamanho, dias_urgente,
+                                         bonus_por_fonte=bonus_por_fonte)
+    if not escolhidas:
+        # Tudo com prazo vencido: nada pra mandar, fila pode ser limpa.
+        return True
+    texto, teclado = montar_lista_do_dia(escolhidas, len(vagas), titulo, meta)
     return enviar_mensagem(texto, reply_markup=teclado)
 
 

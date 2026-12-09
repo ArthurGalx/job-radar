@@ -435,3 +435,26 @@ def test_score_nunca_negativo():
     vaga.titulo = "Product Owner Sênior"
     vaga.distancia_km = 40.0
     assert vaga.pontuar_relevancia(PERFIL_BR.regras) == 0
+
+
+# --- Product Manager júnior/pleno (dez/2026) ---------------------------------
+
+@pytest.mark.parametrize("titulo, esperado", [
+    ("Product Manager Pleno", True),
+    ("Gerente de Produto Jr", True),
+    ("Junior Product Manager", True),
+    ("Product Manager", False),            # sem nível: continua ambíguo
+    ("Product Manager - Café", False),
+    ("Senior Product Manager", False),
+    ("Product Manager Digital", True),     # ambíguo + qualificador, como antes
+])
+def test_product_manager_com_nivel(titulo, esperado):
+    job = Job(titulo=titulo, empresa="X", local="São Paulo, SP",
+              link="https://teste.invalido/pm", site="LinkedIn", modalidade="Presencial")
+    assert job.combina_com(PERFIL_BR.regras) == esperado
+
+
+def test_product_manager_pleno_conta_como_cargo_forte():
+    job = Job(titulo="Product Manager Pleno", empresa="X", local="São Paulo, SP",
+              link="https://teste.invalido/pm", site="LinkedIn", modalidade="Presencial")
+    assert job.motivo_aprovacao(PERFIL_BR.regras) == "Cargo forte"

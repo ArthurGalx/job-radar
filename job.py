@@ -796,6 +796,12 @@ class RegrasFiltro:
     # EMPRESAS_TRAINEE em config.py). Mesmo lugar de busca dos
     # qualificadores, mais o campo empresa.
     empresas_trainee: list[str] | None = None
+    # Cargo que conta como FORTE quando o título também diz o nível (ver
+    # KEYWORDS_CARGO_COM_NIVEL em config.py): "Product Manager Pleno" passa
+    # sem precisar de qualificador de tecnologia; "Product Manager" sozinho
+    # continua ambíguo. None = não tem esse caminho.
+    keywords_com_nivel: list[str] | None = None
+    niveis_que_confirmam_cargo: list[str] | None = None
 
 
 @dataclass
@@ -1163,6 +1169,9 @@ class Job:
 
         bate_forte = any(
             _contem_termo(_normalizar(k), titulo_norm) for k in regras.keywords_forte
+        ) or (
+            any(_contem_termo(_normalizar(k), titulo_norm) for k in regras.keywords_com_nivel or [])
+            and self.senioridade in (regras.niveis_que_confirmam_cargo or [])
         )
 
         bate_ambiguo = any(

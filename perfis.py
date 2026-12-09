@@ -22,6 +22,8 @@ from config import (
     KEYWORDS,
     KEYWORDS_CARGO_FORTE,
     KEYWORDS_CARGO_AMBIGUO,
+    KEYWORDS_CARGO_COM_NIVEL,
+    NIVEIS_QUE_CONFIRMAM_CARGO,
     QUALIFICADORES_DOMINIO,
     FERRAMENTAS_TITULO,
     QUALIFICADORES_CARGO,
@@ -148,6 +150,9 @@ _REGRAS_BR = RegrasFiltro(
     termos_excluidos_trainee=TERMOS_EXCLUIDOS_TRAINEE,
     empresas_trainee=EMPRESAS_TRAINEE,
     aceitar_programa_nacional=True,
+    # "Product Manager Pleno" passa como cargo forte (ver config.py).
+    keywords_com_nivel=KEYWORDS_CARGO_COM_NIVEL,
+    niveis_que_confirmam_cargo=NIVEIS_QUE_CONFIRMAM_CARGO,
 )
 
 # Eixo secundário (Ibéria): mesma regra de cargo, cidade europeia em vez de

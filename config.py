@@ -209,6 +209,15 @@ QUALIFICADORES_CARGO = [
 
 KEYWORDS = KEYWORDS_CARGO_FORTE + KEYWORDS_CARGO_AMBIGUO
 
+# Cargo ambíguo que vira FORTE quando o título diz júnior ou pleno (dez/2026,
+# pedido do usuário). "Product Manager" continua ambíguo sozinho pelo MEDIDO
+# acima (61% eram gerente de categoria/marca), mas quem anuncia "Product
+# Manager Pleno" ou "Gerente de Produto Jr" está contratando no nível dele, e
+# vaga de PM sem palavra de tecnologia no título caía fora. Já está em
+# KEYWORDS (ambíguo), então já é termo de busca.
+KEYWORDS_CARGO_COM_NIVEL = ["Product Manager", "Gerente de Produto"]
+NIVEIS_QUE_CONFIRMAM_CARGO = ["Júnior", "Pleno"]
+
 # Termos de busca enviados a cada site. Ficam separados das KEYWORDS de
 # propósito: TERMOS_BUSCA é a rede ampla (o que é pesquisado em cada site,
 # incluindo termos de ferramenta/stack pra achar vaga com título atípico),
@@ -460,16 +469,34 @@ DIGEST_HORA_UTC = 22
 # Lista do dia (dez/2026). MEDIDO na planilha: o robô mandou ~290 vagas por
 # mês e as inscrições caíram de 34 (ago) pra 11, 9 e 0 (nov) — e os botões
 # 👍/👎 nunca foram usados (0 de 2.806). Volume demais, decisão demais. Com
-# isto ligado, nenhuma vaga vira mensagem na hora: tudo entra na fila e,
-# uma vez por dia (no horário do DIGEST_HORA_UTC, ciclo das 20h de
-# Brasília), sai UMA mensagem com as melhores, cada uma com botões
-# "✅ Me inscrevi" / "⏭️ Pular" que atualizam a planilha sozinhos. As
-# outras continuam só na planilha. False = volta ao imediato + digest.
+# isto ligado, nenhuma vaga vira mensagem na hora: tudo entra na fila e sai
+# UMA mensagem com as melhores antes de cada horário de inscrição (abaixo),
+# cada uma com botões "✅ Me inscrevi" / "⏭️ Pular" que atualizam a planilha
+# sozinhos. As outras continuam só na planilha. False = volta ao imediato +
+# digest diário (DIGEST_HORA_UTC).
 MODO_LISTA_DO_DIA = True
-TAMANHO_LISTA_DO_DIA = 5
-# Vaga com prazo de inscrição até daqui a N dias passa na frente da nota:
-# trainee e Gupy fecham em data marcada, e a lista é diária.
-DIAS_PRAZO_URGENTE = 3
+
+# Lista nos HORÁRIOS DE INSCRIÇÃO da agenda (dez/2026). O usuário só se
+# inscreve nos horários que marcou no Google Calendar ("Inscrições em vagas
+# de PO": terça 20h15 e quinta 20h, meta de 5 por sessão). A lista não sai
+# mais todo dia: sai ANTECEDENCIA_LISTA_HORAS antes de cada horário (na
+# prática, no ciclo das 17h), com as melhores vagas desde a lista anterior.
+# Os horários vêm da agenda via Apps Script (ver utils/sessoes.py); se a
+# agenda não responder, valem os de SESSOES_PADRAO (0 = segunda).
+SESSOES_PADRAO = {1: (20, 15), 3: (20, 0)}
+ANTECEDENCIA_LISTA_HORAS = 3
+TAMANHO_LISTA_DO_DIA = 8
+META_INSCRICOES_POR_SESSAO = 5
+# Vaga com prazo de inscrição até daqui a N dias passa na frente da nota.
+# Era 3 com a lista diária; com sessões a cada 2-5 dias, prazo que vence
+# antes da próxima sessão tem que entrar nesta.
+DIAS_PRAZO_URGENTE = 5
+# Pontos somados à nota SÓ pra ordenar a lista, por fonte. MEDIDO no Gmail
+# (dez/2026): VW, Review ALL e Mottu, três das entrevistas com gente,
+# apareceram antes nos alertas do LinkedIn; a da Pilar veio do ATS da
+# empresa. Na Gupy foram 44 inscrições, 16 negativas e nenhuma entrevista
+# com gente em vaga de PO. Não mexe na nota da planilha nem no filtro.
+BONUS_LISTA_POR_FONTE = {"LinkedIn": 2, "ATS": 2}
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
