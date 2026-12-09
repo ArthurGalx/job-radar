@@ -30,6 +30,14 @@
  * Implantar > Gerenciar implantações > lápis > Versão: Nova versão >
  * Implantar. Assim a URL continua a mesma e o secret não muda.
  *
+ *
+ * ALERTAS DO GMAIL (dez/2026): o radar também pede { "token", "acao":
+ * "emails" } e recebe os alertas de vaga do LinkedIn e do Glassdoor das
+ * últimas 24h (ver _emailsDeVagas). Depois de colar esta versão:
+ *   1. selecione a função autorizarGmail e clique em Executar — o Google
+ *      pede permissão pra ler o Gmail; aceite;
+ *   2. publique de novo (mesmo passo a passo de cima: Nova versão).
+ *
  * Pra criar as duas e limpar o "Fit Cultural" que veio preenchido na
  * coluna "Fazer prova": no editor do Apps Script, escolha a função
  * configurarAcompanhamento e clique em Executar (uma vez só). Linhas novas
@@ -70,6 +78,11 @@ function doPost(e) {
 
     var planilha = SpreadsheetApp.getActiveSpreadsheet();
     var aba = planilha.getSheetByName(ABA) || planilha.getSheets()[0];
+
+    // Fonte "e-mail" do radar: devolve os alertas de vaga do Gmail.
+    if (corpo.acao === 'emails') {
+      return _resposta(_emailsDeVagas());
+    }
 
     // Botões da lista do dia no Telegram ("Me inscrevi"/"Pular"): atualiza
     // a linha existente em vez de criar uma nova.
@@ -254,6 +267,57 @@ function _limparPadraoFazerProva(aba) {
     limpas++;
   }
   return limpas;
+}
+
+// ---------------------------------------------------------------------------
+// Alertas de vaga do Gmail (fonte "e-mail" do radar, dez/2026)
+// ---------------------------------------------------------------------------
+
+// A busca é FIXA aqui, de propósito: quem tem o token só consegue ler os
+// alertas destes remetentes — nunca o resto da caixa, nem escolher outra
+// busca. O valor diz qual corpo o radar sabe ler (ver
+// scrapers/email_alertas.py): o LinkedIn manda texto com o link de cada
+// vaga; no Glassdoor o link só existe no HTML.
+var REMETENTES_VAGAS = {
+  'jobalerts-noreply@linkedin.com': 'texto',
+  'noreply@glassdoor.com': 'html'
+};
+// O radar roda de 3 em 3 horas; 1 dia de janela cobre ciclo que falhou, e
+// vaga repetida o banco do radar já ignora.
+var JANELA_EMAILS = '1d';
+var MAX_CONVERSAS = 40;
+
+function _emailsDeVagas() {
+  var remetentes = Object.keys(REMETENTES_VAGAS);
+  var busca = '{' + remetentes.map(function (r) { return 'from:' + r; }).join(' ') + '} newer_than:' + JANELA_EMAILS;
+  var limite = new Date(Date.now() - 26 * 60 * 60 * 1000);
+  var emails = [];
+  GmailApp.search(busca, 0, MAX_CONVERSAS).forEach(function (conversa) {
+    conversa.getMessages().forEach(function (mensagem) {
+      var remetente = _enderecoDoRemetente(mensagem.getFrom());
+      var formato = REMETENTES_VAGAS[remetente];
+      // newer_than vale pra conversa inteira; mensagem velha fica de fora.
+      if (!formato || mensagem.getDate() < limite) return;
+      emails.push({
+        remetente: remetente,
+        data: mensagem.getDate().toISOString(),
+        corpo: formato === 'html' ? mensagem.getBody() : mensagem.getPlainBody()
+      });
+    });
+  });
+  return { ok: true, emails: emails };
+}
+
+function _enderecoDoRemetente(de) {
+  var m = String(de).match(/<([^>]+)>/);
+  return (m ? m[1] : String(de)).trim().toLowerCase();
+}
+
+// Rode UMA vez pelo editor (selecione autorizarGmail > Executar) pra dar ao
+// script a permissão de ler o Gmail. Só lê; não envia, não apaga, não marca.
+function autorizarGmail() {
+  var total = GmailApp.search('from:jobalerts-noreply@linkedin.com newer_than:7d', 0, 5).length;
+  Logger.log('Permissão ok. Alertas do LinkedIn nos últimos 7 dias: ' + total);
 }
 
 // Acha a linha pelo link e grava só as colunas que existem. Nome de coluna

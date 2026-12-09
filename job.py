@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import hashlib
 import re
 from datetime import date
@@ -9,6 +9,12 @@ import unicodedata
 # funções, justamente pra este import de topo poder existir.
 from utils.geo import RAIO_IDEAL_KM
 from config import LACUNAS_CURRICULO, REQUISITOS_QUE_TEM
+
+
+# Parâmetros de URL que SÃO o identificador da vaga (ver Job.id): Indeed
+# (viewjob?jk=), Greenhouse com página de carreira própria (?gh_jid=) e
+# Glassdoor (job-listing/j?jl=).
+_PARAMETROS_QUE_IDENTIFICAM = ("jk", "gh_jid", "jl")
 
 
 def _normalizar(texto: str) -> str:
@@ -1028,7 +1034,18 @@ class Job:
         diferentes em runs distintos e disparar notificação duplicada.
         """
         partes = urlsplit(self.link)
-        link_normalizado = urlunsplit((partes.scheme, partes.netloc, partes.path, "", ""))
+        # Exceção: fonte cujo link só identifica a vaga NA query. Sem isso,
+        # "viewjob?jk=A" e "viewjob?jk=B" viram o mesmo id e só a primeira
+        # vaga daquele endereço passa — o resto cai em ja_vista() pra
+        # sempre. MEDIDO (dez/2026): cada domínio do Indeed Internacional
+        # tinha exatamente 1 vaga salva desde ago/2026, e o BTG Pactual
+        # (carreiras.btgpactual.com/vagas?gh_jid=...) só 1 desde que entrou.
+        # Link sem esses parâmetros gera o mesmo id de antes.
+        query = urlencode([
+            (chave, valor) for chave, valor in parse_qsl(partes.query)
+            if chave in _PARAMETROS_QUE_IDENTIFICAM
+        ])
+        link_normalizado = urlunsplit((partes.scheme, partes.netloc, partes.path, query, ""))
         return hashlib.md5(link_normalizado.encode()).hexdigest()
 
     @property

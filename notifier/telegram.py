@@ -253,6 +253,7 @@ _ESFORCO_POR_FONTE = {
     "Gupy": "Gupy: formulário longo + testes",
     "Solides": "Sólides: formulário",
     "Seja Trainee": "trainee: várias etapas",
+    "Glassdoor": "via Glassdoor",
 }
 
 _ACAO_INSCREVI = "inscrito"

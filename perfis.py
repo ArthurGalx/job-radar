@@ -64,6 +64,7 @@ from scrapers.jobs99 import Jobs99Scraper
 from scrapers.linkedin import LinkedInScraper
 from scrapers.linkedin_intl import LinkedInIntlScraper
 from scrapers.sejatrainee import SejaTraineeScraper
+from scrapers.email_alertas import EmailAlertasScraper
 from scrapers.solides import SolidesScraper
 from scrapers.weworkremotely_intl import WeWorkRemotelyIntlScraper
 
@@ -219,6 +220,10 @@ _SCRAPERS_BR = [
     # Seja Trainee voltou (dez/2026) filtrado: só passa programa de
     # tecnologia/IA/produto (8 de 94 no histórico, ver config.py).
     DefinicaoScraper(SejaTraineeScraper, FREQUENCIA_ALTA),
+    # Alertas do LinkedIn e do Glassdoor que chegam no Gmail (dez/2026),
+    # lidos pelo Apps Script da planilha — ver scrapers/email_alertas.py.
+    # 10 de 11 vagas de dois alertas não estavam no banco.
+    DefinicaoScraper(EmailAlertasScraper, FREQUENCIA_ALTA),
     DefinicaoScraper(GeekHunterScraper, FREQUENCIA_BAIXA),  # <1%
     DefinicaoScraper(Jobs99Scraper, FREQUENCIA_BAIXA),      # <1%, fonte confirmada funcionando
     DefinicaoScraper(WeWorkRemotelyIntlScraper, FREQUENCIA_BAIXA),  # nova, sem medição própria
