@@ -83,6 +83,11 @@ var APELIDOS = {
   lacunas: 'Falta'
 };
 
+// Campo que o robô mandava e saiu da planilha (dez/2026). Enquanto a
+// versão nova do robô não está no ar, ele ainda chega: ignora, em vez de
+// criar coluna.
+var CAMPOS_IGNORADOS = ['tem'];
+
 function _colunaDaPlanilha(indices, nome) {
   var i = _indiceSemCaixa(indices, nome);
   if (i === undefined && APELIDOS[nome]) i = _indiceSemCaixa(indices, APELIDOS[nome]);
@@ -129,7 +134,9 @@ function doPost(e) {
 
     // "extras": campos que a versão antiga deste script (que gravava por
     // posição) não pode receber — caíam nas suas caixinhas.
-    var colunas = corpo.colunas.concat(corpo.extras || []);
+    var colunas = corpo.colunas.concat(corpo.extras || []).filter(function (nome) {
+      return CAMPOS_IGNORADOS.indexOf(nome) === -1;
+    });
     var linha = corpo.linha;
 
     // Cabeçalho só na primeira escrita — depois disso a planilha é sua:
@@ -193,6 +200,7 @@ function doPost(e) {
     }
     aba.appendRow(valores);
     _prepararLinhaNova(aba, aba.getLastRow(), indicePorNome);
+    _estenderCores(aba, aba.getLastRow());
 
     return _resposta({ ok: true });
   } catch (erro) {
@@ -265,6 +273,24 @@ function _prepararLinhaNova(aba, numeroLinha, indicePorNome) {
   if (COLUNA_FAZER_PROVA in indicePorNome) {
     aba.getRange(numeroLinha, indicePorNome[COLUNA_FAZER_PROVA] + 1).clearContent();
   }
+}
+
+// As cores da planilha (nota, modalidade, prazo, inscrição) são regras de
+// formatação condicional, e regra não cresce sozinha com linha acrescentada
+// no fim. Regra que terminava na linha de cima passa a incluir a nova.
+function _estenderCores(aba, numeroLinha) {
+  var regras = aba.getConditionalFormatRules();
+  var mudou = false;
+  var novas = regras.map(function (regra) {
+    var faixas = regra.getRanges();
+    var estendidas = faixas.map(function (f) {
+      if (f.getLastRow() !== numeroLinha - 1) return f;
+      mudou = true;
+      return aba.getRange(f.getRow(), f.getColumn(), numeroLinha - f.getRow() + 1, f.getNumColumns());
+    });
+    return estendidas === faixas ? regra : regra.copy().setRanges(estendidas).build();
+  });
+  if (mudou) aba.setConditionalFormatRules(novas);
 }
 
 // Rode UMA vez pelo editor (Executar > configurarAcompanhamento).
