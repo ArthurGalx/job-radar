@@ -74,12 +74,21 @@ COLUNAS = [
     # outras fica vazia. É o texto do anúncio, que o card de busca não traz
     # e sem o qual não dá pra escrever candidatura personalizada.
     "descricao",
-    # Encaixe com o currículo (ver Job.encaixe e REQUISITOS_QUE_TEM em
-    # config.py). Separado por vírgula, vazio sem descrição. "lacunas" é a
-    # que dá pra contar na planilha: qual falta trava mais candidatura.
-    "tem",
+    # O que a vaga pede e falta no currículo (ver Job.encaixe e
+    # REQUISITOS_QUE_TEM em config.py), separado por vírgula; vazio sem
+    # descrição. Dá pra contar na planilha qual falta trava mais
+    # candidatura. Dez/2026: saiu o "tem" — o que você já tem não pede
+    # ação, e a planilha precisava de menos coluna.
     "lacunas",
 ]
+
+# A versão antiga do Apps Script grava as colunas POR POSIÇÃO, e a planilha
+# do usuário tem as colunas dele logo depois de "descricao" ("Fiz
+# inscrição?", "Negou"...). MEDIDO (dez/2026): "tem" e "lacunas" caíam
+# dentro dessas caixinhas. O que vem depois de "descricao" vai em "extras",
+# que só a versão nova lê — e ela grava por nome (ver doPost).
+_SO_POR_NOME = ["lacunas"]
+_COLUNAS_POR_POSICAO = [c for c in COLUNAS if c not in _SO_POR_NOME]
 
 
 def montar_linha(
@@ -101,7 +110,7 @@ def montar_linha(
     some no Telegram: no chat dá pra ver que chegou, não POR QUE chegou
     daquele jeito.
     """
-    tem, lacunas = job.encaixe()
+    _, lacunas = job.encaixe()
     return {
         # Data em que o RADAR achou a vaga (UTC, como o resto do projeto —
         # o workflow roda em UTC). Diferente de publicado_em, que é o que a
@@ -121,7 +130,6 @@ def montar_linha(
         "prazo_inscricao": job.prazo_inscricao,
         "link": job.link,
         "descricao": descricao,
-        "tem": ", ".join(tem),
         "lacunas": ", ".join(lacunas),
     }
 
@@ -141,7 +149,8 @@ def exportar_vaga(
 
     payload = {
         "token": SHEETS_TOKEN,
-        "colunas": COLUNAS,
+        "colunas": _COLUNAS_POR_POSICAO,
+        "extras": _SO_POR_NOME,
         "linha": montar_linha(job, perfil_nome, canal, motivo, exploratoria, descricao),
     }
 

@@ -12,6 +12,7 @@ import pytest
 import main
 from database import database
 from job import Job
+from notifier import telegram
 from notifier.telegram import _teclado_apos_acao, enviar_vitrine, montar_vitrine
 from perfis import PERFIL_BR
 from utils.sessoes import (
@@ -54,21 +55,35 @@ def test_cabecalho_resume_o_dia():
         _vaga(3, 7, "Presencial", site="Gupy"), _vaga(4, 6, "Não informado"),
     ]
     texto, _ = montar_vitrine(vagas, "Vitrine de quarta, 16/12", 2, 5, hoje=_HOJE)
-    assert texto.startswith("🗞 <b>Vitrine de quarta, 16/12</b>\n4 vaga(s) nova(s) · 🔥 2 com nota 9+")
-    assert "🏠 Remoto 1" in texto and "🔀 Híbrido 1" in texto and "🏢 Presencial 1" in texto
-    assert "📡 LinkedIn 2 · ATS 1 · Gupy 1" in texto
+    assert texto.startswith("🗞 <b>Vitrine de quarta, 16/12</b>\n━")
+    assert "<b>4</b> vaga(s) nova(s) · 🔥 <b>2</b> com nota 9+" in texto
+    grafico = texto[texto.index("<pre>") + 5:texto.index("</pre>")]
+    assert grafico.splitlines()[:3] == [
+        "Remoto     ██████████   1",
+        "Híbrido    ██████████   1",
+        "Presencial ██████████   1",
+    ]
+    assert "LinkedIn   ██████████   2" in grafico and "Gupy       █████░░░░░   1" in grafico
+
+
+def test_grafico_sem_modalidade_unica_e_com_outras_fontes():
+    vagas = [_vaga(1, modalidade="Remoto", site=f"Fonte{n}") for n in range(5)]
+    texto, _ = montar_vitrine(vagas, "Vitrine", 2, 5, hoje=_HOJE)
+    grafico = texto[texto.index("<pre>") + 5:texto.index("</pre>")]
+    assert "Remoto" not in grafico
+    assert grafico.splitlines()[-1].startswith("Outras")
 
 
 def test_destaques_tem_cartao_e_botao_e_o_resto_vira_linha():
     vagas = [_vaga(n, 10 - n) for n in range(1, 8)]
     texto, teclado = montar_vitrine(vagas, "Vitrine", 4, 2, hoje=_HOJE)
 
-    assert "<b>1.</b> ⭐⭐⭐⭐⭐ (9/10)" in texto
-    assert '<a href="https://teste.invalido/vaga/1">Product Owner 1</a> — Empresa 1' in texto
-    assert "📍 São Paulo - SP · 🔀 Híbrido · LinkedIn" in texto
-    assert "👀 <b>Mais vagas</b>\n• <b>5</b>" in texto and "Product Owner 6" in texto
-    assert "Product Owner 7" not in texto
-    assert "+1 na planilha." in texto
+    assert ('<blockquote>1️⃣ <b><a href="https://teste.invalido/vaga/1">Product Owner 1</a></b>\n'
+            "🏢 Empresa 1\n📍 São Paulo - SP · 🔀 Híbrido\n🟢 <b>9</b>/10 · via LinkedIn</blockquote>") in texto
+    assert "🟡 <b>7</b>/10" in texto and "🟠 <b>6</b>/10" in texto
+    assert "👀 <b>Mais 2 vaga(s)</b> <i>(toque pra abrir)</i>\n<blockquote expandable>🟠 <b>5</b> · " in texto
+    assert "Product Owner 6" in texto and "Product Owner 7" not in texto
+    assert "+1 só na planilha" in texto
 
     botoes = [b for linha in teclado["inline_keyboard"] for b in linha]
     assert [b["text"] for b in botoes] == ["⏭️ 1", "⏭️ 2", "⏭️ 3", "⏭️ 4"]
@@ -79,7 +94,7 @@ def test_destaques_tem_cartao_e_botao_e_o_resto_vira_linha():
 def test_local_do_linkedin_fica_curto():
     vaga = _vaga(1, local="São Paulo, São Paulo, Brazil", modalidade="Remoto")
     texto, _ = montar_vitrine([vaga], "Vitrine", 6, 6, hoje=_HOJE)
-    assert "📍 São Paulo · 🏠 Remoto · LinkedIn" in texto
+    assert "📍 São Paulo · 🏠 Remoto\n" in texto
 
 
 def test_prazo_vencido_fica_de_fora_e_prazo_aberto_aparece():
@@ -87,14 +102,14 @@ def test_prazo_vencido_fica_de_fora_e_prazo_aberto_aparece():
     texto, teclado = montar_vitrine(vagas, "Vitrine", 6, 6, hoje=_HOJE)
     assert "Product Owner 1" not in texto
     assert "🗓 até 20/12" in texto
-    assert "1 vaga(s) nova(s)" in texto
+    assert "<b>1</b> vaga(s) nova(s)" in texto
     assert len(teclado["inline_keyboard"]) == 1
 
 
 def test_proxima_lista_e_explicacao_do_botao():
     texto, _ = montar_vitrine([_vaga(1)], "Vitrine", 6, 6, hoje=_HOJE,
                               proxima="amanhã (quinta) às 20h00")
-    assert "📅 Próxima lista de inscrição: amanhã (quinta) às 20h00" in texto
+    assert "📅 Próxima lista: <b>amanhã (quinta) às 20h00</b>" in texto
     assert "⏭️ tira a vaga da próxima lista" in texto
 
 
@@ -108,9 +123,9 @@ def test_texto_da_vaga_e_escapado():
 def test_dia_cheio_corta_pra_caber_numa_mensagem():
     link_longo = "https://br.linkedin.com/jobs/view/" + "x" * 200
     vagas = [_vaga(n, link=link_longo, titulo="Product Owner " + "y" * 60) for n in range(40)]
-    texto, teclado = montar_vitrine(vagas, "Vitrine", 6, 12, hoje=_HOJE)
-    assert len(texto) <= 3800
-    assert "na planilha." in texto
+    texto, teclado = montar_vitrine(vagas, "Vitrine", 6, 40, hoje=_HOJE)
+    assert telegram._tamanho_visivel(texto) <= telegram._LIMITE_VISIVEL
+    assert "só na planilha" in texto
     assert len([b for linha in teclado["inline_keyboard"] for b in linha]) >= 1
 
 

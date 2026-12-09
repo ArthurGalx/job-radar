@@ -100,8 +100,10 @@ def test_texto_tem_cabecalho_vagas_e_rodape():
 
     assert "<b>Inscrições de hoje — 20h15</b>" in texto
     assert "2 de 12 vaga(s) desde a última lista" in texto
-    assert "Meta: 5 inscrições." in texto
-    assert '<a href="https://teste.invalido/vaga/1">Product Owner 1</a> — Empresa 1' in texto
+    assert "🎯 Meta: <b>5 inscrições</b>" in texto
+    assert '1️⃣ <b><a href="https://teste.invalido/vaga/1">Product Owner 1</a></b>\n🏢 Empresa 1' in texto
+    assert texto.count("<blockquote>") == 2
+    assert "🟡 <b>8</b>/10 · ⏱ Gupy: formulário longo + testes" in texto
     assert "⏱ Gupy: formulário longo + testes" in texto
     assert "⏱ formulário curto" in texto
     assert "🗓 até 05/12" in texto
@@ -273,5 +275,26 @@ def test_texto_escapa_html_de_titulo_e_empresa():
     vaga["empresa"] = "P&G"
     vaga["link"] = "https://teste.invalido/vaga?a=1&b=2"
     texto, _ = montar_lista_do_dia([vaga], 1, "Brasil")
-    assert "PO &lt;Pleno&gt; &amp; Growth</a> — P&amp;G" in texto
+    assert "PO &lt;Pleno&gt; &amp; Growth</a></b>\n🏢 P&amp;G" in texto
     assert 'href="https://teste.invalido/vaga?a=1&amp;b=2"' in texto
+
+
+def test_titulo_em_caixa_alta_fica_legivel():
+    vaga = _vaga(1)
+    vaga["titulo"] = "ANALISTA DE AUTOMAÇÃO PL"
+    vaga["empresa"] = "AUTOPASS S/A"
+    texto, _ = montar_lista_do_dia([vaga], 1, "Teste")
+    assert ">Analista de Automação PL</a>" in texto
+    assert "🏢 Autopass S/A" in texto
+
+
+def test_lista_comprida_demais_deixa_a_ultima_so_na_planilha():
+    vagas = [_vaga(n) for n in range(1, 9)]
+    for v in vagas:
+        v["titulo"] = "Product Owner " + "y" * 80
+        v["lacunas"] = ", ".join(["Jira/Confluence"] * 25)
+    texto, teclado = montar_lista_do_dia(vagas, 8, "Teste", meta=5)
+    assert telegram._tamanho_visivel(texto) <= telegram._LIMITE_VISIVEL
+    assert len(teclado["inline_keyboard"]) < 8
+    assert f"{len(teclado['inline_keyboard'])} de 8 vaga(s)" in texto
+    assert "estão na planilha" in texto

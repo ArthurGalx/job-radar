@@ -74,6 +74,21 @@ var ETAPAS = ['inscrito', 'teste', 'entrevista', 'recusado', 'aprovado'];
 var COLUNA_FAZER_PROVA = 'Fazer prova';
 var VALOR_PADRAO_FAZER_PROVA = 'Fit Cultural';
 
+// Coluna do robô que você renomeou na planilha: o robô manda "link", a
+// planilha chama "Link". Coluna nova é criada com o nome daqui.
+var APELIDOS = {
+  prazo_inscricao: 'Fim da inscrição',
+  link: 'Link',
+  descricao: 'Requisitos',
+  lacunas: 'Falta'
+};
+
+function _colunaDaPlanilha(indices, nome) {
+  var i = _indiceSemCaixa(indices, nome);
+  if (i === undefined && APELIDOS[nome]) i = _indiceSemCaixa(indices, APELIDOS[nome]);
+  return i;
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   // Dois ciclos do radar (perfil Brasil e Internacional) podem escrever ao
@@ -112,7 +127,9 @@ function doPost(e) {
       return _resposta(_atualizarLinha(aba, corpo.link, corpo.valores || {}));
     }
 
-    var colunas = corpo.colunas;
+    // "extras": campos que a versão antiga deste script (que gravava por
+    // posição) não pode receber — caíam nas suas caixinhas.
+    var colunas = corpo.colunas.concat(corpo.extras || []);
     var linha = corpo.linha;
 
     // Cabeçalho só na primeira escrita — depois disso a planilha é sua:
@@ -131,19 +148,21 @@ function doPost(e) {
     // em cima da coluna dele. Lendo o cabeçalho e casando por nome, coluna
     // manual fica intocada, ordem pode ser trocada na mão, e campo novo é
     // criado no fim em vez de sobrescrever o que já existe.
-    var cabecalho = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
-    var indicePorNome = {};
-    for (var c = 0; c < cabecalho.length; c++) {
-      indicePorNome[String(cabecalho[c]).trim()] = c;
-    }
+    var indicePorNome = _indicesPorNome(aba);
 
-    // Coluna que o robô manda e a planilha ainda não tem: cria no fim.
+    // Onde cada campo do robô vai: mesma coluna sem diferenciar maiúscula,
+    // ou a que você renomeou (APELIDOS). Sem nenhuma das duas: cria no fim.
+    var destino = {};
     for (var n = 0; n < colunas.length; n++) {
-      if (!(colunas[n] in indicePorNome)) {
+      var i = _colunaDaPlanilha(indicePorNome, colunas[n]);
+      if (i === undefined) {
+        var nome = APELIDOS[colunas[n]] || colunas[n];
         var nova = aba.getLastColumn() + 1;
-        aba.getRange(1, nova).setValue(colunas[n]).setFontWeight('bold');
-        indicePorNome[colunas[n]] = nova - 1;
+        aba.getRange(1, nova).setValue(nome).setFontWeight('bold');
+        indicePorNome[nome] = nova - 1;
+        i = nova - 1;
       }
+      destino[colunas[n]] = i;
     }
 
     // Dedup por link: o banco do radar já evita reprocessar a mesma vaga,
@@ -152,8 +171,8 @@ function doPost(e) {
     // mesma vaga voltaria a ser "nova". A planilha é a cópia que você
     // anota à mão — duplicar linha aqui custa mais caro do que uma
     // varredura de coluna a cada POST.
-    var indiceLink = colunas.indexOf('link');
-    if (indiceLink !== -1 && aba.getLastRow() > 1) {
+    var indiceLink = destino.link;
+    if (indiceLink !== undefined && aba.getLastRow() > 1) {
       var links = aba.getRange(2, indiceLink + 1, aba.getLastRow() - 1, 1).getValues();
       for (var i = 0; i < links.length; i++) {
         if (links[i][0] === linha.link) {
@@ -170,7 +189,7 @@ function doPost(e) {
     var valores = new Array(largura).fill('');
     for (var j = 0; j < colunas.length; j++) {
       var valor = linha[colunas[j]];
-      valores[indicePorNome[colunas[j]]] = (valor === undefined || valor === null) ? '' : valor;
+      valores[destino[colunas[j]]] = (valor === undefined || valor === null) ? '' : valor;
     }
     aba.appendRow(valores);
     _prepararLinhaNova(aba, aba.getLastRow(), indicePorNome);

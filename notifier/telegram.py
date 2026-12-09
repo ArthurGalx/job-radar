@@ -1,6 +1,7 @@
 
 import html
 import json
+import re
 from collections import Counter
 from datetime import date
 from urllib.parse import quote
@@ -14,7 +15,9 @@ from logger import get_logger
 logger = get_logger()
 
 
-def enviar_mensagem(texto: str, reply_markup: dict | None = None) -> bool:
+def enviar_mensagem(texto: str, reply_markup: dict | None = None, previa: bool = True) -> bool:
+    """`previa=False` tira o cartão de prévia do primeiro link — na lista e
+    na vitrine ele ocupava meia tela com a página de uma vaga só."""
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         logger.warning("Telegram não configurado (token/chat_id ausentes no .env). Pulando envio.")
         return False
@@ -25,7 +28,7 @@ def enviar_mensagem(texto: str, reply_markup: dict | None = None) -> bool:
         "chat_id": TELEGRAM_CHAT_ID,
         "text": texto,
         "parse_mode": "HTML",
-        "disable_web_page_preview": False,
+        "disable_web_page_preview": not previa,
     }
     # Telegram exige reply_markup como string JSON quando o corpo do POST é
     # form-encoded (o `data=` abaixo) — passar o dict cru falha silenciosamente
@@ -321,58 +324,41 @@ def montar_lista_do_dia(escolhidas: list[dict], total_pendentes: int,
                         titulo: str, meta: int | None = None) -> tuple[str, dict]:
     """Texto e teclado da lista. Função pura — é a parte testada.
 
-    Um botão por ação por vaga, numerados igual à lista. O callback_data
-    leva só o id ("ac|i|<id>"): o limite do Telegram é 64 bytes."""
-    blocos = []
+    Um cartão por vaga (ver _cartao) e um botão por ação por vaga,
+    numerados igual à lista. O callback_data leva só o id ("ac|i|<id>"): o
+    limite do Telegram é 64 bytes."""
+    cartoes = []
     teclado = []
     for n, v in enumerate(escolhidas, start=1):
-        detalhes = [v.get("local") or "", v.get("modalidade") or ""]
         esforco = _ESFORCO_POR_FONTE.get(v.get("site") or "")
-        if esforco:
-            detalhes.append(f"⏱ {esforco}")
-        linha_detalhes = " · ".join(d for d in detalhes if d and d != "Não informado")
-
-        extras = []
-        prazo = v.get("prazo_inscricao")
-        if prazo:
-            extras.append(f"🗓 até {prazo[8:10]}/{prazo[5:7]}")
-        if v.get("lacunas"):
-            extras.append(f"⚠️ falta {v['lacunas']}")
-
-        # Uma mensagem só pra lista inteira: um "P&G" ou "<" sem escapar faz
-        # o Telegram recusar tudo (parse_mode HTML) e a fila não sai nunca.
-        e = lambda t: html.escape(str(t or ""), quote=False)  # noqa: E731
-        marcador = "🧭 " if v.get("exploratoria") else ""
-        bloco = (
-            f"<b>{n}.</b> {marcador}{_linha_relevancia(v.get('relevancia') or 0)}\n"
-            f'<a href="{html.escape(v["link"])}">{e(v["titulo"])}</a> — {e(v["empresa"])}\n'
-            f"📍 {e(linha_detalhes)}"
-        )
-        if extras:
-            bloco += "\n" + e(" · ".join(extras))
-        recrutador = link_recrutador(v.get("empresa"))
-        if recrutador:
-            bloco += f'\n🔎 <a href="{html.escape(recrutador)}">achar recrutador</a>'
-        blocos.append(bloco)
+        fonte = f"⏱ {esforco}" if esforco else (v.get("site") or "")
+        cartoes.append(_cartao(n, v, fonte, recrutador=True))
         teclado.append([
             {"text": f"✅ {n} Me inscrevi", "callback_data": f"ac|i|{v['id']}"},
             {"text": f"⏭️ {n} Pular", "callback_data": f"ac|p|{v['id']}"},
         ])
 
-    cabecalho = (
-        f"📋 <b>{html.escape(titulo, quote=False)}</b>\n"
-        f"{len(escolhidas)} de {total_pendentes} vaga(s) desde a última lista"
-    )
-    if meta:
-        cabecalho += f"\nVá na ordem, de cima pra baixo. Meta: {meta} inscrições."
-    restantes = total_pendentes - len(escolhidas)
-    rodape = []
-    if restantes > 0:
-        rodape.append(f"As outras {restantes} estão na planilha.")
-    rodape.append(
-        "Toque ✅ quando se inscrever — a planilha é atualizada no próximo ciclo do robô (até 3h)."
-    )
-    texto = cabecalho + "\n\n" + "\n\n".join(blocos) + "\n\n" + "\n".join(rodape)
+    def _montar() -> str:
+        cabecalho = [f"📋 <b>{_esc(titulo)}</b>", _LINHA]
+        if meta:
+            cabecalho.append(f"🎯 Meta: <b>{meta} inscrições</b> · vá na ordem, de cima pra baixo")
+        cabecalho.append(f"<i>{len(cartoes)} de {total_pendentes} vaga(s) desde a última lista</i>")
+        restantes = total_pendentes - len(cartoes)
+        rodape = [_LINHA]
+        if restantes > 0:
+            rodape.append(f"<i>As outras {restantes} estão na planilha.</i>")
+        rodape.append(
+            "<i>Toque ✅ quando se inscrever: a planilha atualiza no próximo ciclo do robô (até 3h).</i>"
+        )
+        return "\n".join(cabecalho) + "\n\n" + "\n\n".join(cartoes) + "\n\n" + "\n".join(rodape)
+
+    texto = _montar()
+    # A mensagem tem que sair inteira: se passar do limite, a última vaga
+    # fica só na planilha (e sai o botão dela junto).
+    while _tamanho_visivel(texto) > _LIMITE_VISIVEL and len(cartoes) > 1:
+        cartoes.pop()
+        teclado.pop()
+        texto = _montar()
     return texto, {"inline_keyboard": teclado}
 
 
@@ -389,46 +375,78 @@ def enviar_lista_do_dia(vagas: list[dict], titulo: str, tamanho: int, dias_urgen
         # Tudo com prazo vencido: nada pra mandar, fila pode ser limpa.
         return True
     texto, teclado = montar_lista_do_dia(escolhidas, len(vagas), titulo, meta)
-    return enviar_mensagem(texto, reply_markup=teclado)
+    return enviar_mensagem(texto, reply_markup=teclado, previa=False)
 
 
 # ---------------------------------------------------------------------------
-# Vitrine (ver VITRINE_DIARIA em config.py)
+# Visual da lista e da vitrine
 # ---------------------------------------------------------------------------
+# Cada vaga é um cartão dentro de <blockquote> (o Telegram desenha uma
+# barra colorida do lado), com número em emoji igual ao dos botões e a nota
+# num selo de cor. Tudo que vem da vaga passa por _esc: um "P&G" ou "<" sem
+# escapar faz o Telegram recusar a mensagem inteira (parse_mode HTML), e a
+# fila não sai nunca.
 
+_LINHA = "━━━━━━━━━━━━━━━━"
+_NUMEROS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
 _EMOJI_MODALIDADE = {"Remoto": "🏠", "Híbrido": "🔀", "Presencial": "🏢"}
 _NOTA_ALTA = 9
-# Margem sob os 4096 do Telegram: aqui conta o HTML inteiro, links
-# incluídos, e o Telegram só conta o texto visível.
-_LIMITE_CHARS_VITRINE = 3800
 
 
 def _esc(texto) -> str:
     return html.escape(str(texto or ""), quote=False)
 
 
-def _cabecalho_vitrine(vagas: list[dict], titulo: str) -> list[str]:
-    """Título e um raio-x do dia: quantas, quantas com nota alta, de que
-    jeito (remoto/híbrido/presencial) e de onde vieram."""
-    altas = sum(1 for v in vagas if (v.get("relevancia") or 0) >= _NOTA_ALTA)
-    resumo = f"{len(vagas)} vaga(s) nova(s)"
-    if altas:
-        resumo += f" · 🔥 {altas} com nota {_NOTA_ALTA}+"
-    linhas = [f"🗞 <b>{_esc(titulo)}</b>", resumo]
+# Palavras que ficam minúsculas e siglas que ficam maiúsculas quando um
+# título em CAIXA ALTA vira legível.
+_MINUSCULAS = {"de", "da", "do", "das", "dos", "e", "em", "para", "a", "o", "com", "na", "no", "of", "and"}
+_SIGLAS = {"PO", "PM", "TI", "IA", "AI", "RH", "PL", "JR", "SR", "BI", "UX", "QA", "SAP", "CRM",
+           "ERP", "TCS", "CVC", "BTG", "XP", "API", "SQL", "S/A", "S.A.", "LTDA", "ME", "II", "III"}
 
-    modalidades = Counter(v.get("modalidade") for v in vagas
-                          if v.get("modalidade") in _EMOJI_MODALIDADE)
-    if modalidades:
-        linhas.append(" · ".join(f"{_EMOJI_MODALIDADE[m]} {m} {n}"
-                                 for m, n in modalidades.most_common()))
 
-    fontes = Counter(v.get("site") or "outras" for v in vagas).most_common()
-    principais, outras = fontes[:3], sum(n for _, n in fontes[3:])
-    texto_fontes = " · ".join(f"{_esc(f)} {n}" for f, n in principais)
-    if outras:
-        texto_fontes += f" · outras {outras}"
-    linhas.append(f"📡 {texto_fontes}")
-    return linhas
+def _legivel(texto: str | None) -> str:
+    """'ANALISTA DE AUTOMACAO PL' -> 'Analista de Automacao PL'. Só mexe
+    em texto todo em maiúsculas: caixa mista é do jeito que a empresa
+    escreveu."""
+    texto = (texto or "").strip()
+    letras = [c for c in texto if c.isalpha()]
+    if len(letras) < 6 or any(c.islower() for c in letras):
+        return texto
+    palavras = []
+    for i, palavra in enumerate(texto.split(" ")):
+        if palavra in _SIGLAS:
+            palavras.append(palavra)
+        elif i > 0 and palavra.lower() in _MINUSCULAS:
+            palavras.append(palavra.lower())
+        else:
+            palavras.append(palavra.capitalize())
+    return " ".join(palavras)
+
+
+def _encurtar(texto: str, limite: int) -> str:
+    return texto if len(texto) <= limite else texto[:limite - 1].rstrip() + "…"
+
+
+# O limite de 4096 do Telegram conta o texto que aparece (sem tags e sem
+# os endereços dos links), em unidades UTF-16 — emoji conta 2.
+_LIMITE_VISIVEL = 3900
+
+
+def _tamanho_visivel(texto_html: str) -> int:
+    visivel = html.unescape(re.sub(r"<[^>]+>", "", texto_html))
+    return len(visivel.encode("utf-16-le")) // 2
+
+
+def _numero(n: int) -> str:
+    return _NUMEROS[n - 1] if 1 <= n <= len(_NUMEROS) else f"<b>{n}.</b>"
+
+
+def _bolinha(nota: int) -> str:
+    return "🟢" if nota >= _NOTA_ALTA else ("🟡" if nota >= 7 else "🟠")
+
+
+def _selo_nota(nota: int) -> str:
+    return f"{_bolinha(nota)} <b>{nota}</b>/10"
 
 
 def _local_curto(local: str | None) -> str:
@@ -441,39 +459,88 @@ def _local_curto(local: str | None) -> str:
     return ", ".join(partes)
 
 
-def _cartao_vitrine(n: int, v: dict) -> str:
-    """Uma vaga em destaque: nota, título com link, onde, como e de onde."""
+def _cartao(n: int, v: dict, fonte: str, recrutador: bool = False) -> str:
+    """Uma vaga: título com link, empresa, onde e como, nota e fonte,
+    prazo, o que falta no currículo e (na lista) o link do recrutador."""
+    marcador = "🧭 " if v.get("exploratoria") else ""
+    titulo = _esc(_encurtar(_legivel(v["titulo"]), 90))
+    linhas = [
+        f'{_numero(n)} {marcador}<b><a href="{html.escape(v["link"])}">{titulo}</a></b>',
+        f"🏢 {_esc(_legivel(v.get('empresa')))}",
+    ]
     modalidade = v.get("modalidade") or ""
-    onde = [_local_curto(v.get("local"))]
+    onde = [_esc(_local_curto(v.get("local")))]
     if modalidade in _EMOJI_MODALIDADE:
         onde.append(f"{_EMOJI_MODALIDADE[modalidade]} {modalidade}")
-    onde.append(v.get("site") or "")
-    linha_onde = " · ".join(d for d in onde if d and d != "Não informado")
+    onde = [o for o in onde if o and o != "Não informado"]
+    if onde:
+        linhas.append("📍 " + " · ".join(onde))
 
-    marcador = "🧭 " if v.get("exploratoria") else ""
-    cartao = (
-        f"<b>{n}.</b> {marcador}{_linha_relevancia(v.get('relevancia') or 0)}\n"
-        f'<a href="{html.escape(v["link"])}">{_esc(v["titulo"])}</a> — {_esc(v["empresa"])}'
-    )
-    if linha_onde:
-        cartao += f"\n📍 {_esc(linha_onde)}"
-    extras = []
+    nota = [_selo_nota(v.get("relevancia") or 0)]
+    if fonte:
+        nota.append(_esc(fonte))
     prazo = v.get("prazo_inscricao")
     if prazo:
-        extras.append(f"🗓 até {prazo[8:10]}/{prazo[5:7]}")
+        nota.append(f"🗓 até {prazo[8:10]}/{prazo[5:7]}")
+    linhas.append(" · ".join(nota))
+
     if v.get("lacunas"):
-        extras.append(f"⚠️ falta {v['lacunas']}")
-    if extras:
-        cartao += "\n" + _esc(" · ".join(extras))
-    return cartao
+        linhas.append(f"⚠️ falta {_esc(v['lacunas'])}")
+    link = link_recrutador(v.get("empresa")) if recrutador else None
+    if link:
+        linhas.append(f'🔎 <a href="{html.escape(link)}">achar recrutador</a>')
+    return "<blockquote>" + "\n".join(linhas) + "</blockquote>"
+
+
+def _grafico(grupos: list[list[tuple[str, int]]]) -> str:
+    """Barrinhas em fonte fixa (<pre>), uma linha por rótulo; grupos
+    separados por um traço. Cada barra é proporcional ao maior do grupo."""
+    rotulos = [r for grupo in grupos for r, _ in grupo]
+    largura = max(len(r) for r in rotulos)
+    blocos = []
+    for grupo in grupos:
+        maior = max(n for _, n in grupo)
+        linhas = []
+        for rotulo, n in grupo:
+            cheio = max(1, round(n / maior * 10))
+            linhas.append(f"{rotulo:<{largura}} {'█' * cheio}{'░' * (10 - cheio)} {n:>3}")
+        blocos.append("\n".join(linhas))
+    separador = "\n" + "─" * (largura + 15) + "\n"
+    return "<pre>" + _esc(separador.join(blocos)) + "</pre>"
+
+
+# ---------------------------------------------------------------------------
+# Vitrine (ver VITRINE_DIARIA em config.py)
+# ---------------------------------------------------------------------------
+
+def _cabecalho_vitrine(vagas: list[dict], titulo: str) -> str:
+    """Título e um raio-x do dia: quantas, quantas com nota alta, e um
+    gráfico de como (remoto/híbrido/presencial) e de onde vieram."""
+    altas = sum(1 for v in vagas if (v.get("relevancia") or 0) >= _NOTA_ALTA)
+    resumo = f"<b>{len(vagas)}</b> vaga(s) nova(s)"
+    if altas:
+        resumo += f" · 🔥 <b>{altas}</b> com nota {_NOTA_ALTA}+"
+
+    grupos = []
+    modalidades = Counter(v.get("modalidade") for v in vagas
+                          if v.get("modalidade") in _EMOJI_MODALIDADE)
+    if len(modalidades) >= 2:  # uma barra sozinha não compara nada
+        grupos.append(modalidades.most_common())
+    fontes = Counter(v.get("site") or "Outras" for v in vagas).most_common()
+    principais, outras = fontes[:3], sum(n for _, n in fontes[3:])
+    grupos.append(principais + ([("Outras", outras)] if outras else []))
+
+    return f"🗞 <b>{_esc(titulo)}</b>\n{_LINHA}\n{resumo}\n\n{_grafico(grupos)}"
 
 
 def _linha_curta_vitrine(v: dict) -> str:
+    nota = v.get("relevancia") or 0
     icone = _EMOJI_MODALIDADE.get(v.get("modalidade") or "", "")
     sufixo = f" {icone}" if icone else ""
     return (
-        f"• <b>{v.get('relevancia') or 0}</b> "
-        f'<a href="{html.escape(v["link"])}">{_esc(v["titulo"])}</a> — {_esc(v["empresa"])}{sufixo}'
+        f"{_bolinha(nota)} <b>{nota}</b> · "
+        f'<a href="{html.escape(v["link"])}">{_esc(_encurtar(_legivel(v["titulo"]), 60))}</a>'
+        f' — {_esc(_legivel(v["empresa"]))}{sufixo}'
     )
 
 
@@ -483,36 +550,45 @@ def montar_vitrine(vagas: list[dict], titulo: str, destaques: int, max_linhas: i
 
     `vagas` chega da melhor pra pior (ver obter_vitrine). As `destaques`
     primeiras viram cartão com botão ⏭️; as `max_linhas` seguintes, uma
-    linha cada; o resto só é contado. Vaga com prazo vencido não entra.
-    `proxima` é o próximo horário de inscrição já por extenso."""
+    linha cada, num bloco que abre com um toque; o resto só é contado. Vaga
+    com prazo vencido não entra. `proxima` é o próximo horário de inscrição
+    já por extenso."""
     hoje = hoje or date.today()
     abertas = [v for v in vagas if not _prazo_vencido(v.get("prazo_inscricao"), hoje)]
     topo = abertas[:destaques]
     curtas = abertas[destaques:destaques + max_linhas]
 
     def _montar() -> str:
-        partes = ["\n".join(_cabecalho_vitrine(abertas, titulo))]
+        partes = [_cabecalho_vitrine(abertas, titulo)]
         if topo:
             partes.append("🔥 <b>Destaques</b>")
-            partes.extend(_cartao_vitrine(n, v) for n, v in enumerate(topo, start=1))
+            partes.extend(_cartao(n, v, f"via {v['site']}" if v.get("site") else "")
+                          for n, v in enumerate(topo, start=1))
         if curtas:
-            partes.append("👀 <b>Mais vagas</b>\n" + "\n".join(_linha_curta_vitrine(v) for v in curtas))
-        rodape = []
+            partes.append(
+                f"👀 <b>Mais {len(curtas)} vaga(s)</b> <i>(toque pra abrir)</i>\n"
+                "<blockquote expandable>"
+                + "\n".join(_linha_curta_vitrine(v) for v in curtas)
+                + "</blockquote>"
+            )
+        rodape = [_LINHA]
+        if proxima:
+            rodape.append(f"📅 Próxima lista: <b>{_esc(proxima)}</b>")
+        notas = []
+        if topo:
+            notas.append("⏭️ tira a vaga da próxima lista")
         fora = len(abertas) - len(topo) - len(curtas)
         if fora > 0:
-            rodape.append(f"+{fora} na planilha.")
-        if proxima:
-            rodape.append(f"📅 Próxima lista de inscrição: {html.escape(proxima, quote=False)}")
-        if topo:
-            rodape.append("⏭️ tira a vaga da próxima lista. As outras entram nela sozinhas.")
-        if rodape:
-            partes.append("\n".join(rodape))
+            notas.append(f"+{fora} só na planilha")
+        if notas:
+            rodape.append("<i>" + " · ".join(notas) + "</i>")
+        partes.append("\n".join(rodape))
         return "\n\n".join(partes)
 
     texto = _montar()
     # Dia cheio: corta primeiro as linhas curtas, depois os cartões — a
     # mensagem tem que sair inteira, senão o Telegram recusa tudo.
-    while len(texto) > _LIMITE_CHARS_VITRINE and (curtas or len(topo) > 1):
+    while _tamanho_visivel(texto) > _LIMITE_VISIVEL and (curtas or len(topo) > 1):
         if curtas:
             curtas.pop()
         else:
@@ -533,7 +609,8 @@ def enviar_vitrine(vagas: list[dict], titulo: str, destaques: int, max_linhas: i
     if not any(not _prazo_vencido(v.get("prazo_inscricao"), hoje) for v in vagas):
         return True
     texto, teclado = montar_vitrine(vagas, titulo, destaques, max_linhas, hoje, proxima)
-    return enviar_mensagem(texto, reply_markup=teclado if teclado["inline_keyboard"] else None)
+    return enviar_mensagem(texto, reply_markup=teclado if teclado["inline_keyboard"] else None,
+                           previa=False)
 
 
 def _parsear_acao(data: str) -> tuple[str, str] | None:
