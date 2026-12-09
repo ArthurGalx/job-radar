@@ -19,13 +19,29 @@ from datetime import date, datetime, time, timedelta, timezone
 FUSO_BRASILIA = timezone(timedelta(hours=-3))
 
 
-def sessoes_padrao(dia: date, padrao: dict[int, tuple[int, int]]) -> list[datetime]:
-    """Horários fixos do dia (`padrao`: dia da semana, 0 = segunda ->
-    (hora, minuto) em Brasília). Plano B quando a agenda não responde."""
-    if dia.weekday() not in padrao:
-        return []
-    hora, minuto = padrao[dia.weekday()]
-    return [datetime.combine(dia, time(hora, minuto), tzinfo=FUSO_BRASILIA)]
+def sessoes_padrao(dia: date, padrao: dict[int, tuple[int, int]],
+                   dias: int = 1) -> list[datetime]:
+    """Horários fixos de `dias` dias a partir de `dia` (`padrao`: dia da
+    semana, 0 = segunda -> (hora, minuto) em Brasília). Plano B quando a
+    agenda não responde."""
+    sessoes = []
+    for i in range(dias):
+        d = dia + timedelta(days=i)
+        if d.weekday() in padrao:
+            hora, minuto = padrao[d.weekday()]
+            sessoes.append(datetime.combine(d, time(hora, minuto), tzinfo=FUSO_BRASILIA))
+    return sessoes
+
+
+def tem_sessao_no_dia(sessoes: list[datetime], dia: date) -> bool:
+    """Algum horário de inscrição em `dia` (data de Brasília)?"""
+    return any(s.astimezone(FUSO_BRASILIA).date() == dia for s in sessoes)
+
+
+def proxima_sessao(sessoes: list[datetime], agora: datetime) -> datetime | None:
+    """O próximo horário de inscrição que ainda não começou."""
+    futuras = [s for s in sessoes if s > agora]
+    return min(futuras) if futuras else None
 
 
 def sessao_da_vez(sessoes: list[datetime], agora: datetime,
@@ -46,3 +62,16 @@ def sessao_da_vez(sessoes: list[datetime], agora: datetime,
         if s.astimezone(FUSO_BRASILIA).date() == hoje and agora >= s - antecedencia
     ]
     return max(devidas) if devidas else None
+
+
+DIAS_DA_SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+
+
+def descrever_sessao(inicio: datetime, hoje: date) -> str:
+    """'amanhã (terça) às 20h15' ou 'quinta, 17/12 às 20h00'."""
+    local = inicio.astimezone(FUSO_BRASILIA)
+    dia_semana = DIAS_DA_SEMANA[local.weekday()]
+    hora = f"{local:%H}h{local:%M}"
+    if local.date() == hoje + timedelta(days=1):
+        return f"amanhã ({dia_semana}) às {hora}"
+    return f"{dia_semana}, {local:%d/%m} às {hora}"

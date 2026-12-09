@@ -444,8 +444,11 @@ function _arquivar(planilha, aba) {
     arquivo.getRange(1, 1, 1, largura).setValues([cabecalho]).setFontWeight('bold');
     arquivo.setFrozenRows(1);
   }
-  arquivo.getRange(arquivo.getLastRow() + 1, 1, linhasMovidas.length, largura)
-    .setValues(linhasMovidas);
+  // getRange fora da grade dá erro: abre espaço no fim do Arquivo antes.
+  var destino = arquivo.getLastRow() + 1;
+  var faltam = destino + linhasMovidas.length - 1 - arquivo.getMaxRows();
+  if (faltam > 0) arquivo.insertRowsAfter(arquivo.getMaxRows(), faltam);
+  arquivo.getRange(destino, 1, linhasMovidas.length, largura).setValues(linhasMovidas);
 
   // O Sheets não deixa apagar todas as linhas abaixo do cabeçalho congelado.
   if (aba.getMaxRows() - linhasMovidas.length < 2) aba.insertRowsAfter(aba.getMaxRows(), 1);

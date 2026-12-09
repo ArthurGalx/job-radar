@@ -14,6 +14,10 @@ from config import (
     BONUS_LISTA_POR_FONTE,
     META_INSCRICOES_POR_SESSAO,
     SESSOES_PADRAO,
+    VITRINE_DESTAQUES,
+    VITRINE_DIARIA,
+    VITRINE_HORA_LOCAL,
+    VITRINE_MAX_LINHAS,
     DIGEST_HORA_UTC,
     FONTES_COM_DESCRICAO,
     INTERVALO_MINUTOS,
@@ -30,12 +34,14 @@ from database.database import (
     obter_link,
     obter_lista_do_dia,
     obter_vagas_pendentes_digest,
+    obter_vitrine,
     salvar_vaga,
 )
 from notifier.telegram import (
     enviar_digest,
     enviar_lista_do_dia,
     enviar_mensagem,
+    enviar_vitrine,
     notificar_vaga,
     notificar_vaga_exploratoria,
     processar_feedback_pendente,
@@ -54,7 +60,14 @@ from scrapers.descricao_linkedin import buscar_descricao as descricao_linkedin
 from utils.geo import distancia_de_coordenadas, distancia_km
 from perfis import FREQUENCIA_ALTA, PERFIS, Perfil
 from utils.filtro import filtrar_vagas
-from utils.sessoes import sessao_da_vez, sessoes_padrao
+from utils.sessoes import (
+    DIAS_DA_SEMANA,
+    descrever_sessao,
+    proxima_sessao,
+    sessao_da_vez,
+    sessoes_padrao,
+    tem_sessao_no_dia,
+)
 from logger import get_logger
 
 logger = get_logger()
@@ -317,7 +330,11 @@ def _enviar_digest_diario(perfil: Perfil):
     pelo GitHub Actions naquele dia).
     """
     if MODO_LISTA_DO_DIA:
-        _enviar_lista_da_sessao(perfil)
+        agora = datetime.now(_FUSO_BRASILIA)
+        sessoes = _horarios_de_inscricao(agora)
+        _enviar_lista_da_sessao(perfil, agora, sessoes)
+        if VITRINE_DIARIA:
+            _enviar_vitrine_do_dia(perfil, agora, sessoes)
         return
 
     chave = f"digest_ultimo_dia_{perfil.chave}"
@@ -363,7 +380,18 @@ def _enviar_digest_diario(perfil: Perfil):
         )
 
 
-def _enviar_lista_da_sessao(perfil: Perfil):
+def _horarios_de_inscricao(agora: datetime) -> list[datetime]:
+    """Horários de inscrição da agenda (ontem até depois de amanhã, ver
+    _sessoesDeInscricao no Apps Script) ou, se a agenda não responder, os
+    de SESSOES_PADRAO da próxima semana."""
+    sessoes = sessoes_de_inscricao()
+    if sessoes is None:
+        sessoes = sessoes_padrao(agora.date(), SESSOES_PADRAO, dias=8)
+    return sessoes
+
+
+def _enviar_lista_da_sessao(perfil: Perfil, agora: datetime | None = None,
+                            sessoes: list[datetime] | None = None):
     """Lista de vagas antes de cada horário de inscrição da agenda (ver
     utils/sessoes.py e SESSOES_PADRAO em config.py). Uma lista por horário:
     o início do último horário atendido fica em metadados.
@@ -371,10 +399,9 @@ def _enviar_lista_da_sessao(perfil: Perfil):
     Junta tudo que ficou na fila desde a lista anterior (2 a 5 dias de
     ciclos) e manda as melhores, na ordem em que vale se inscrever. As que
     não couberem ficam só na planilha, como na lista diária."""
-    agora = datetime.now(_FUSO_BRASILIA)
-    sessoes = sessoes_de_inscricao()
+    agora = agora or datetime.now(_FUSO_BRASILIA)
     if sessoes is None:
-        sessoes = sessoes_padrao(agora.date(), SESSOES_PADRAO)
+        sessoes = _horarios_de_inscricao(agora)
     inicio = sessao_da_vez(sessoes, agora, timedelta(hours=ANTECEDENCIA_LISTA_HORAS))
     if inicio is None:
         return
@@ -407,6 +434,48 @@ def _enviar_lista_da_sessao(perfil: Perfil):
     # Planilha enxuta: vaga velha ou já decidida vai pra aba Arquivo, duas
     # vezes por semana, junto com a lista. Best-effort.
     arquivar_antigas()
+
+
+_FORMATO_ENCONTRADA_EM = "%Y-%m-%d %H:%M:%S"  # CURRENT_TIMESTAMP do SQLite, em UTC
+
+
+def _enviar_vitrine_do_dia(perfil: Perfil, agora: datetime, sessoes: list[datetime]):
+    """Uma vez por dia, nos dias SEM horário de inscrição: as vagas novas
+    desde a vitrine anterior, num formato pra olhar rápido (ver
+    VITRINE_DIARIA em config.py). Não mexe na fila — quem limpa a fila é a
+    lista do horário de inscrição.
+
+    A marca em metadados é o instante do último envio, em UTC e no formato
+    de encontrada_em: serve tanto pra "já mandei hoje" quanto pra "vagas
+    depois de quando". Em dia de inscrição a marca não anda, então a
+    vitrine seguinte pega o que sobrou na fila depois da lista."""
+    chave = f"vitrine_ultima_{perfil.chave}"
+    ultima = obter_metadado(chave)
+    hoje = agora.astimezone(_FUSO_BRASILIA).date()
+    if ultima:
+        ultima_local = datetime.strptime(ultima, _FORMATO_ENCONTRADA_EM).replace(
+            tzinfo=timezone.utc).astimezone(_FUSO_BRASILIA)
+        if ultima_local.date() == hoje:
+            return
+    if agora.astimezone(_FUSO_BRASILIA).hour < VITRINE_HORA_LOCAL:
+        return
+    if tem_sessao_no_dia(sessoes, hoje):
+        return
+
+    agora_utc = agora.astimezone(timezone.utc)
+    desde = ultima or (agora_utc - timedelta(days=1)).strftime(_FORMATO_ENCONTRADA_EM)
+    vagas = obter_vitrine(perfil.chave, desde)
+    if vagas:
+        proxima = proxima_sessao(sessoes, agora)
+        titulo = f"Vitrine de {DIAS_DA_SEMANA[hoje.weekday()]}, {hoje:%d/%m}"
+        if not enviar_vitrine(
+            vagas, titulo, VITRINE_DESTAQUES, VITRINE_MAX_LINHAS,
+            proxima=descrever_sessao(proxima, hoje) if proxima else None, hoje=hoje,
+        ):
+            logger.warning(f"[{perfil.nome}] Falha ao enviar a vitrine - tenta de novo no próximo ciclo.")
+            return
+        logger.info(f"[{perfil.nome}] Vitrine enviada: {len(vagas)} vaga(s) nova(s).")
+    definir_metadado(chave, agora_utc.strftime(_FORMATO_ENCONTRADA_EM))
 
 
 def ciclo_de_busca(perfil: Perfil):

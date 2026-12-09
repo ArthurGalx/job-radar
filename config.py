@@ -498,6 +498,17 @@ DIAS_PRAZO_URGENTE = 5
 # com gente em vaga de PO. Não mexe na nota da planilha nem no filtro.
 BONUS_LISTA_POR_FONTE = {"LinkedIn": 2, "ATS": 2}
 
+# Vitrine (dez/2026): o usuário quer ir olhando as vagas no dia a dia, mas
+# só se inscrever nos horários da agenda. Nos dias SEM horário de inscrição
+# sai uma mensagem por dia, mais visual, com as vagas novas desde a vitrine
+# anterior. Não esvazia a fila: as mesmas vagas voltam na próxima lista, a
+# não ser que você toque ⏭️ nelas. Sai no primeiro ciclo que termina depois
+# de VITRINE_HORA_LOCAL (Brasília) — com o cron das 17h, por volta das 19h.
+VITRINE_DIARIA = True
+VITRINE_HORA_LOCAL = 17
+VITRINE_DESTAQUES = 6
+VITRINE_MAX_LINHAS = 12
+
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 

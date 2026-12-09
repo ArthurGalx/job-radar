@@ -1,6 +1,7 @@
 
 import html
 import json
+from collections import Counter
 from datetime import date
 from urllib.parse import quote
 
@@ -391,6 +392,150 @@ def enviar_lista_do_dia(vagas: list[dict], titulo: str, tamanho: int, dias_urgen
     return enviar_mensagem(texto, reply_markup=teclado)
 
 
+# ---------------------------------------------------------------------------
+# Vitrine (ver VITRINE_DIARIA em config.py)
+# ---------------------------------------------------------------------------
+
+_EMOJI_MODALIDADE = {"Remoto": "🏠", "Híbrido": "🔀", "Presencial": "🏢"}
+_NOTA_ALTA = 9
+# Margem sob os 4096 do Telegram: aqui conta o HTML inteiro, links
+# incluídos, e o Telegram só conta o texto visível.
+_LIMITE_CHARS_VITRINE = 3800
+
+
+def _esc(texto) -> str:
+    return html.escape(str(texto or ""), quote=False)
+
+
+def _cabecalho_vitrine(vagas: list[dict], titulo: str) -> list[str]:
+    """Título e um raio-x do dia: quantas, quantas com nota alta, de que
+    jeito (remoto/híbrido/presencial) e de onde vieram."""
+    altas = sum(1 for v in vagas if (v.get("relevancia") or 0) >= _NOTA_ALTA)
+    resumo = f"{len(vagas)} vaga(s) nova(s)"
+    if altas:
+        resumo += f" · 🔥 {altas} com nota {_NOTA_ALTA}+"
+    linhas = [f"🗞 <b>{_esc(titulo)}</b>", resumo]
+
+    modalidades = Counter(v.get("modalidade") for v in vagas
+                          if v.get("modalidade") in _EMOJI_MODALIDADE)
+    if modalidades:
+        linhas.append(" · ".join(f"{_EMOJI_MODALIDADE[m]} {m} {n}"
+                                 for m, n in modalidades.most_common()))
+
+    fontes = Counter(v.get("site") or "outras" for v in vagas).most_common()
+    principais, outras = fontes[:3], sum(n for _, n in fontes[3:])
+    texto_fontes = " · ".join(f"{_esc(f)} {n}" for f, n in principais)
+    if outras:
+        texto_fontes += f" · outras {outras}"
+    linhas.append(f"📡 {texto_fontes}")
+    return linhas
+
+
+def _local_curto(local: str | None) -> str:
+    """'São Paulo, São Paulo, Brazil' (LinkedIn) -> 'São Paulo'."""
+    partes = []
+    for parte in (local or "").split(","):
+        parte = parte.strip()
+        if parte and parte.lower() not in ("brazil", "brasil") and parte not in partes:
+            partes.append(parte)
+    return ", ".join(partes)
+
+
+def _cartao_vitrine(n: int, v: dict) -> str:
+    """Uma vaga em destaque: nota, título com link, onde, como e de onde."""
+    modalidade = v.get("modalidade") or ""
+    onde = [_local_curto(v.get("local"))]
+    if modalidade in _EMOJI_MODALIDADE:
+        onde.append(f"{_EMOJI_MODALIDADE[modalidade]} {modalidade}")
+    onde.append(v.get("site") or "")
+    linha_onde = " · ".join(d for d in onde if d and d != "Não informado")
+
+    marcador = "🧭 " if v.get("exploratoria") else ""
+    cartao = (
+        f"<b>{n}.</b> {marcador}{_linha_relevancia(v.get('relevancia') or 0)}\n"
+        f'<a href="{html.escape(v["link"])}">{_esc(v["titulo"])}</a> — {_esc(v["empresa"])}'
+    )
+    if linha_onde:
+        cartao += f"\n📍 {_esc(linha_onde)}"
+    extras = []
+    prazo = v.get("prazo_inscricao")
+    if prazo:
+        extras.append(f"🗓 até {prazo[8:10]}/{prazo[5:7]}")
+    if v.get("lacunas"):
+        extras.append(f"⚠️ falta {v['lacunas']}")
+    if extras:
+        cartao += "\n" + _esc(" · ".join(extras))
+    return cartao
+
+
+def _linha_curta_vitrine(v: dict) -> str:
+    icone = _EMOJI_MODALIDADE.get(v.get("modalidade") or "", "")
+    sufixo = f" {icone}" if icone else ""
+    return (
+        f"• <b>{v.get('relevancia') or 0}</b> "
+        f'<a href="{html.escape(v["link"])}">{_esc(v["titulo"])}</a> — {_esc(v["empresa"])}{sufixo}'
+    )
+
+
+def montar_vitrine(vagas: list[dict], titulo: str, destaques: int, max_linhas: int,
+                   hoje: date | None = None, proxima: str | None = None) -> tuple[str, dict]:
+    """Texto e teclado da vitrine. Função pura — é a parte testada.
+
+    `vagas` chega da melhor pra pior (ver obter_vitrine). As `destaques`
+    primeiras viram cartão com botão ⏭️; as `max_linhas` seguintes, uma
+    linha cada; o resto só é contado. Vaga com prazo vencido não entra.
+    `proxima` é o próximo horário de inscrição já por extenso."""
+    hoje = hoje or date.today()
+    abertas = [v for v in vagas if not _prazo_vencido(v.get("prazo_inscricao"), hoje)]
+    topo = abertas[:destaques]
+    curtas = abertas[destaques:destaques + max_linhas]
+
+    def _montar() -> str:
+        partes = ["\n".join(_cabecalho_vitrine(abertas, titulo))]
+        if topo:
+            partes.append("🔥 <b>Destaques</b>")
+            partes.extend(_cartao_vitrine(n, v) for n, v in enumerate(topo, start=1))
+        if curtas:
+            partes.append("👀 <b>Mais vagas</b>\n" + "\n".join(_linha_curta_vitrine(v) for v in curtas))
+        rodape = []
+        fora = len(abertas) - len(topo) - len(curtas)
+        if fora > 0:
+            rodape.append(f"+{fora} na planilha.")
+        if proxima:
+            rodape.append(f"📅 Próxima lista de inscrição: {html.escape(proxima, quote=False)}")
+        if topo:
+            rodape.append("⏭️ tira a vaga da próxima lista. As outras entram nela sozinhas.")
+        if rodape:
+            partes.append("\n".join(rodape))
+        return "\n\n".join(partes)
+
+    texto = _montar()
+    # Dia cheio: corta primeiro as linhas curtas, depois os cartões — a
+    # mensagem tem que sair inteira, senão o Telegram recusa tudo.
+    while len(texto) > _LIMITE_CHARS_VITRINE and (curtas or len(topo) > 1):
+        if curtas:
+            curtas.pop()
+        else:
+            topo.pop()
+        texto = _montar()
+
+    botoes = [{"text": f"⏭️ {n}", "callback_data": f"ac|p|{v['id']}"}
+              for n, v in enumerate(topo, start=1)]
+    teclado = [botoes[i:i + 3] for i in range(0, len(botoes), 3)]
+    return texto, {"inline_keyboard": teclado}
+
+
+def enviar_vitrine(vagas: list[dict], titulo: str, destaques: int, max_linhas: int,
+                   proxima: str | None = None, hoje: date | None = None) -> bool:
+    """True se saiu, ou se não havia o que mandar (tudo com prazo vencido).
+    `hoje` é o dia de Brasília: o runner roda em UTC, que vira o dia às 21h."""
+    hoje = hoje or date.today()
+    if not any(not _prazo_vencido(v.get("prazo_inscricao"), hoje) for v in vagas):
+        return True
+    texto, teclado = montar_vitrine(vagas, titulo, destaques, max_linhas, hoje, proxima)
+    return enviar_mensagem(texto, reply_markup=teclado if teclado["inline_keyboard"] else None)
+
+
 def _parsear_acao(data: str) -> tuple[str, str] | None:
     """'ac|i|<id>' -> (id, "inscrito"); 'ac|p|<id>' -> (id, "pulada");
     qualquer outra coisa -> None. Função pura."""
@@ -403,16 +548,25 @@ def _parsear_acao(data: str) -> tuple[str, str] | None:
 
 def _teclado_apos_acao(teclado: dict, job_id: str, acao: str) -> dict:
     """Troca a linha de botões da vaga por um botão só, de confirmação e
-    sem efeito ("ac|ok|-"); as outras linhas ficam como estavam."""
+    sem efeito ("ac|ok|-"); as outras linhas ficam como estavam. Na
+    vitrine, uma linha tem botões de várias vagas: aí só o botão da vaga
+    vira confirmação."""
+    emoji = "✅" if acao == _ACAO_INSCREVI else "⏭️"
     novas_linhas = []
     for linha in (teclado or {}).get("inline_keyboard", []):
-        if any(b.get("callback_data", "").endswith(f"|{job_id}") for b in linha):
+        dados = [b.get("callback_data", "") for b in linha]
+        if not any(d.endswith(f"|{job_id}") for d in dados):
+            novas_linhas.append(linha)
+        elif all(d.endswith(f"|{job_id}") for d in dados):
             numero = (linha[0].get("text", "").split() + ["", ""])[1]
             rotulo = "inscrição registrada" if acao == _ACAO_INSCREVI else "pulada"
-            emoji = "✅" if acao == _ACAO_INSCREVI else "⏭️"
             novas_linhas.append([{"text": f"{emoji} {numero} {rotulo}", "callback_data": "ac|ok|-"}])
         else:
-            novas_linhas.append(linha)
+            novas_linhas.append([
+                {"text": f"✓ {(b.get('text', '').split() + ['', ''])[1]}", "callback_data": "ac|ok|-"}
+                if d.endswith(f"|{job_id}") else b
+                for b, d in zip(linha, dados)
+            ])
     return {"inline_keyboard": novas_linhas}
 
 
