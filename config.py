@@ -237,8 +237,47 @@ KEYWORDS = KEYWORDS_CARGO_FORTE + KEYWORDS_CARGO_AMBIGUO
 # Manager Pleno" ou "Gerente de Produto Jr" está contratando no nível dele, e
 # vaga de PM sem palavra de tecnologia no título caía fora. Já está em
 # KEYWORDS (ambíguo), então já é termo de busca.
-KEYWORDS_CARGO_COM_NIVEL = ["Product Manager", "Gerente de Produto"]
+#
+# "Analista de Negócios"/"Business Analyst" entraram pelo mesmo caminho (dez/
+# 2026, pedido do usuário): tem alerta de "Analista de negócios" no LinkedIn,
+# e "Analista de Negócios | Pleno" (iFood) caía fora por não ter palavra de
+# tecnologia no título. Sem nível continuam ambíguos. "Analista Negócios" (sem
+# o "de", como o alerta do iFood escreve) só aqui, não em KEYWORDS: não precisa
+# virar termo de busca, a busca do portal já acha as duas grafias.
+KEYWORDS_CARGO_COM_NIVEL = [
+    "Product Manager",
+    "Gerente de Produto",
+    "Analista de Negócios",
+    "Analista Negócios",
+    "Business Analyst",
+]
 NIVEIS_QUE_CONFIRMAM_CARGO = ["Júnior", "Pleno"]
+
+# Cargo que conta como FORTE quando o título também fala de IA (dez/2026,
+# pedido do usuário: o LinkedIn sugeriu "Arquiteto de Soluções IA", parecido
+# com Forward Deployed Engineer). "Arquiteto de Soluções" sozinho é vaga de
+# infra/cloud/ERP (AWS, Salesforce, SAP) — por isso não vai como ambíguo, que
+# aceitaria "cloud"/"software" de QUALIFICADORES_DOMINIO. Só passa com IA no
+# título. Não entra em KEYWORDS (cada variante viraria termo de busca): a
+# busca fica em TERMOS_CARGO_EXTRA.
+KEYWORDS_CARGO_COM_IA = [
+    "Arquiteto de Soluções",
+    "Arquiteta de Soluções",
+    "Arquiteto de Solução",
+    "Arquiteta de Solução",
+    "Solutions Architect",
+    "Solution Architect",
+]
+# Borda de palavra (ver _contem_termo): "ia"/"ai" não batem dentro de outra
+# palavra ("mumbai", "social"), por isso "GenAI" precisa de entrada própria.
+TERMOS_IA_TITULO = [
+    "IA",
+    "AI",
+    "Inteligência Artificial",
+    "Artificial Intelligence",
+    "GenAI",
+    "LLM",
+]
 
 # Termos de busca enviados a cada site. Ficam separados das KEYWORDS de
 # propósito: TERMOS_BUSCA é a rede ampla (o que é pesquisado em cada site,
@@ -274,6 +313,10 @@ TERMOS_CARGO_EXTRA = [
     "business operations",
     "analista de automacao de processos",
     "inteligencia artificial aplicada",
+    # Ver KEYWORDS_CARGO_COM_IA: a regra aceita as variantes, a busca só
+    # precisa das duas grafias mais comuns.
+    "arquiteto de soluções ia",
+    "ai solutions architect",
 ]
 
 TERMOS_CARGO = sorted(set(k.lower() for k in KEYWORDS) | set(TERMOS_CARGO_EXTRA))

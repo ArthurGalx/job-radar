@@ -500,3 +500,74 @@ def test_produtos_digitais(titulo, esperado):
     job = Job(titulo=titulo, empresa="X", local="São Paulo, SP",
               link="https://teste.invalido/pd", site="LinkedIn", modalidade="Híbrido")
     assert job.combina_com(PERFIL_BR.regras) == esperado
+
+
+# "Analista de Negócios"/"Business Analyst" Jr/Pleno passam sem palavra de
+# tecnologia (pedido do usuário, dez/2026); sem nível ou sênior, não.
+@pytest.mark.parametrize(
+    "titulo,esperado",
+    [
+        ("Analista de Negócios | Pleno", True),
+        ("Analista Negócios Pleno", True),
+        ("Business Analyst Jr", True),
+        ("Business Analyst | Mid (Remoto)", True),
+        ("Analista de Negócios", False),
+        ("Senior Business Analyst", False),
+        ("Analista de Negócios Sênior", False),
+        ("Analista de Novos Negócios", False),
+    ],
+)
+def test_analista_de_negocios_com_nivel(titulo, esperado):
+    job = Job(
+        titulo=titulo,
+        empresa="X",
+        local="São Paulo, SP",
+        link="https://teste.invalido/negocios",
+        site="LinkedIn",
+        modalidade="Híbrido",
+    )
+    assert job.combina_com(PERFIL_BR.regras) is esperado
+
+
+# "Arquiteto de Soluções" só passa com IA no título: sem isso é vaga de
+# infra/cloud/ERP.
+@pytest.mark.parametrize(
+    "titulo,esperado",
+    [
+        ("Arquiteto(a) de Soluções IA", True),
+        ("Arquiteto de Soluções de IA", True),
+        ("Arquiteta de Soluções em IA Generativa", True),
+        ("Arquiteto de Solução - Inteligência Artificial", True),
+        ("AI Solutions Architect", True),
+        ("Solutions Architect - GenAI", True),
+        ("Arquiteto de Soluções Cloud", False),
+        ("Solutions Architect AWS", False),
+        ("Arquiteto de Soluções Salesforce", False),
+        ("Senior AI Solutions Architect", False),
+    ],
+)
+def test_arquiteto_de_solucoes_ia(titulo, esperado):
+    job = Job(
+        titulo=titulo,
+        empresa="X",
+        local="São Paulo, SP",
+        link="https://teste.invalido/arquiteto",
+        site="LinkedIn",
+        modalidade="Híbrido",
+    )
+    assert job.combina_com(PERFIL_BR.regras) is esperado
+    if esperado:
+        assert job.motivo_aprovacao(PERFIL_BR.regras).startswith("Cargo forte")
+
+
+@pytest.mark.parametrize(
+    "titulo,nivel",
+    [
+        ("Business Analyst | Mid (Remoto)", "Pleno"),
+        ("Product Manager Mid-level", "Pleno"),
+        ("Product Manager, Mid-Market", "Não especificado"),
+        ("Business Analyst Mid-Senior", "Sênior"),
+    ],
+)
+def test_mid_e_pleno(titulo, nivel):
+    assert _detectar_senioridade(titulo) == nivel
