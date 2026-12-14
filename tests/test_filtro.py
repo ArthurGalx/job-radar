@@ -458,3 +458,27 @@ def test_product_manager_pleno_conta_como_cargo_forte():
     job = Job(titulo="Product Manager Pleno", empresa="X", local="São Paulo, SP",
               link="https://teste.invalido/pm", site="LinkedIn", modalidade="Presencial")
     assert job.motivo_aprovacao(PERFIL_BR.regras) == "Cargo forte"
+
+
+# Forward Deployed Engineer / AI deployment (dez/2026): a família entra como
+# cargo forte, mas "Engineer" sozinho continua fora, e o nível continua
+# barrando Sênior/Especialista como em qualquer outro cargo.
+@pytest.mark.parametrize("titulo, esperado", [
+    ("Forward Deployed Engineer", True),
+    ("Forward Deployment Engineer (FDE) - GTM", True),
+    ("Forward Deployed AI Engineer", True),
+    ("AI Deployment Engineer", True),
+    ("Deployment Strategist", True),
+    ("Forward Deployed Engineer Pleno", True),
+    ("Senior Forward Deployed Engineer", False),
+    ("AI Deployment Specialist", False),
+    ("Software Engineer", False),
+    ("AI Engineer", False),
+    ("Deployment Engineer", False),
+])
+def test_forward_deployed_engineer(titulo, esperado):
+    job = Job(titulo=titulo, empresa="X", local="São Paulo, SP",
+              link="https://teste.invalido/fde", site="LinkedIn", modalidade="Híbrido")
+    assert job.combina_com(PERFIL_BR.regras) == esperado
+    if esperado:
+        assert job.motivo_aprovacao(PERFIL_BR.regras) == "Cargo forte"

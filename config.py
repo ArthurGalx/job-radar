@@ -67,6 +67,19 @@ KEYWORDS_CARGO_FORTE = [
     "Analista de Automações",
     "Analista de Processos e Automação",
     "Dueño de Producto",
+    # Forward Deployed Engineer / AI deployment (dez/2026, pedido do usuário
+    # depois de ser chamado no LinkedIn pra uma vaga dessas): quem fica do
+    # lado do cliente configurando IA, integrações e orquestração de agentes
+    # e conversa de negócio com a diretoria — o meio-termo técnico-comercial
+    # do que ele já faz com Make, APIs e agentes. FORTE: esses nomes só
+    # existem em tecnologia. "Engineer"/"Engenheiro" sozinhos continuam fora
+    # (é o que mantém vaga de dev longe do radar); entra só esta família.
+    # "Forward Deployed" cobre "Forward Deployed (AI/Software) Engineer";
+    # "Forward Deployment" é a grafia que recrutador brasileiro usa.
+    "Forward Deployed",
+    "Forward Deployment",
+    "AI Deployment",
+    "Deployment Strategist",
 ]
 
 # Cargo ambíguo: título que também é usado em vaga sem nada a ver com
@@ -650,7 +663,8 @@ REQUISITOS_QUE_TEM = {
     "APIs e integrações": ["api", "apis", "integracao", "integracoes", "webhook"],
     # "make" ficou de fora: em inglês é verbo ("make an impact").
     "automação (n8n/low-code)": ["n8n", "zapier", "low-code", "no-code", "lowcode", "nocode", "rpa", "automacao de processos"],
-    "IA generativa": ["ia generativa", "genai", "llm", "llms", "chatgpt", "agentes de ia", "agente de ia", "inteligencia artificial"],
+    "IA generativa": ["ia generativa", "genai", "llm", "llms", "chatgpt", "agentes de ia", "agente de ia", "inteligencia artificial",
+                      "mcp", "model context protocol", "ia agentica", "agentic"],
     "discovery": ["discovery", "pesquisa com usuarios", "ux research", "entrevistas com usuarios"],
     "funil e growth": ["funil", "conversao", "retencao", "growth"],
     "inglês": ["ingles", "english"],

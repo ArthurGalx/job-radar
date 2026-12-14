@@ -41,6 +41,10 @@ KEYWORDS_INTL = [
     # Nomenclatura em português (a espanhola saiu junto com o resto do eixo
     # hispanofalante — ver TERMOS_EXCLUIDOS_INTL).
     "Dono do Produto",
+    # Forward Deployed Engineer / AI deployment: ver KEYWORDS_CARGO_FORTE.
+    "Forward Deployed",
+    "Forward Deployment",
+    "AI Deployment",
 ]
 
 # MEDIDO contra as 1.168 vagas do jobs.db real: "Business Analyst" como
@@ -108,6 +112,8 @@ TERMOS_BUSCA_INTL = [
     "product manager junior",
     "gestor de produto",
     "dono do produto",
+    "forward deployed engineer",
+    "ai deployment",
 ]
 
 # MEDIDO: filtro de cargo (KEYWORDS_INTL) nunca checou idioma — a exigência
