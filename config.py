@@ -21,6 +21,14 @@ KEYWORDS_CARGO_FORTE = [
     "Product Operations",
     "Product Ops",
     "Analista de Produto Digital",
+    # Plural e forma sem "de" (dez/2026): "Analista Produtos Digitais JR"
+    # (Bradesco) foi inscrição dele e caía fora — "Analista de Produtos" é
+    # ambíguo e "digitais" não batia "digital". "Produtos Digitais" só
+    # existe em tecnologia; Sênior/Especialista/Coordenador continuam
+    # barrados pelo nível. "Negócios Digitais" é o mesmo caso ("Analista
+    # Negócios Digitais Pl", Caixa Vida e Previdência, também inscrição).
+    "Produtos Digitais",
+    "Negócios Digitais",
     "Dono do Produto",
     # Cargo que o usuário já ocupou (estagiário de Business Architect na
     # Yuca) e que descreve o que ele faz de mais distintivo: desenhar e
@@ -156,6 +164,7 @@ QUALIFICADORES_DOMINIO = [
     "ti",
     "it",
     "digital",
+    "digitais",
     "software",
     "sistemas",
     "plataforma",

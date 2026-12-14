@@ -482,3 +482,21 @@ def test_forward_deployed_engineer(titulo, esperado):
     assert job.combina_com(PERFIL_BR.regras) == esperado
     if esperado:
         assert job.motivo_aprovacao(PERFIL_BR.regras) == "Cargo forte"
+
+
+# Produtos/Negócios Digitais no plural e sem "de" (dez/2026): eram
+# inscrições dele que o filtro descartava. "Analista de Produtos" sozinho
+# continua ambíguo (pode ser produto de seguro, de varejo...).
+@pytest.mark.parametrize("titulo, esperado", [
+    ("Analista Produtos Digitais JR", True),
+    ("Analista de Produtos Digitais PL", True),
+    ("Analista Negócios Digitais Pl", True),
+    ("Analista de Projetos Digitais", True),       # "digitais" qualifica como "digital"
+    ("Analista de Produtos Digitais SR", False),   # nível continua barrando
+    ("Coordenador de Produtos Digitais", False),
+    ("Pessoa Analista de Produtos Jr", False),     # sem domínio: continua ambíguo
+])
+def test_produtos_digitais(titulo, esperado):
+    job = Job(titulo=titulo, empresa="X", local="São Paulo, SP",
+              link="https://teste.invalido/pd", site="LinkedIn", modalidade="Híbrido")
+    assert job.combina_com(PERFIL_BR.regras) == esperado
