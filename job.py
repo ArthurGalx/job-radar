@@ -47,6 +47,17 @@ def _contem_termo(termo: str, texto: str, aceitar_plural: bool = False) -> bool:
     return re.search(rf"(?<!\w){re.escape(termo)}{sufixo}(?!\w)", texto) is not None
 
 
+# "Arquiteto(a) de Soluções IA", "Analista/a", "Coordenador(a)": o marcador
+# grudado no fim da palavra quebrava keyword de várias palavras ("arquiteto de
+# solucoes" não bate "arquiteto(a) de solucoes"). Só vale pro título no filtro;
+# palavra solta, colada no fim de outra palavra.
+_MARCADOR_DE_GENERO = re.compile(r"(?<=\w)(?:\((?:a|o|as|os|e|es)\)|/(?:a|as)(?!\w))")
+
+
+def _sem_marcador_de_genero(texto_norm: str) -> str:
+    return _MARCADOR_DE_GENERO.sub("", texto_norm)
+
+
 # Vocabulário de "é vaga remota" usado no campo local. Antes só tinha
 # "remot" + "home office" — "Remote" (inglês) só passava por acidente, por
 # conter a substring "remot", e faltava vocabulário que não compartilha
@@ -652,7 +663,10 @@ _NIVEIS_SENIORIDADE = [
     # competindo de igual pra igual com vaga pleno.
     ("Estágio", (r"estagi\w*",)),
     ("Júnior", (r"junior", r"jr\.?")),
-    ("Pleno", (r"pleno", r"pl\.?")),
+    # "Mid"/"Mid-level" é o pleno de título em inglês ("Business Analyst |
+    # Mid (Remoto)", visto em alerta do usuário). Fora quando é outra coisa:
+    # "Mid-Market" (segmento de cliente) e "Mid-Senior" (que cai em Sênior).
+    ("Pleno", (r"pleno", r"pl\.?", r"mid(?:[-\s]?level)?(?![-/\s]*(?:market|size|sized|senior|sr)\b)")),
     ("Sênior", (r"senior", r"sr\.?", r"sênior")),
     ("Especialista", (r"especialista", r"specialist")),
     ("Liderança", (r"coordenador", r"coordenadora", r"gerente", r"manager", r"head")),
@@ -802,6 +816,11 @@ class RegrasFiltro:
     # continua ambíguo. None = não tem esse caminho.
     keywords_com_nivel: list[str] | None = None
     niveis_que_confirmam_cargo: list[str] | None = None
+    # Cargo que conta como FORTE quando o título também fala de IA (ver
+    # KEYWORDS_CARGO_COM_IA em config.py): "Arquiteto de Soluções IA" passa,
+    # "Arquiteto de Soluções Cloud" não. None = não tem esse caminho.
+    keywords_com_ia: list[str] | None = None
+    termos_ia: list[str] | None = None
 
 
 @dataclass
@@ -1163,15 +1182,20 @@ class Job:
         """Faz a conta completa uma vez só — combina_com() e
         pontuar_relevancia() leem o mesmo resultado, em vez de cada um
         recalcular por conta própria (ver MEDIDO em _Avaliacao)."""
-        titulo_norm = _normalizar(self.titulo)
+        titulo_norm = _sem_marcador_de_genero(_normalizar(self.titulo))
         local_norm = _normalizar(self.local)
         modalidade_norm = _normalizar(self.modalidade)
 
-        bate_forte = any(
-            _contem_termo(_normalizar(k), titulo_norm) for k in regras.keywords_forte
-        ) or (
-            any(_contem_termo(_normalizar(k), titulo_norm) for k in regras.keywords_com_nivel or [])
-            and self.senioridade in (regras.niveis_que_confirmam_cargo or [])
+        bate_forte = (
+            any(_contem_termo(_normalizar(k), titulo_norm) for k in regras.keywords_forte)
+            or (
+                any(_contem_termo(_normalizar(k), titulo_norm) for k in regras.keywords_com_nivel or [])
+                and self.senioridade in (regras.niveis_que_confirmam_cargo or [])
+            )
+            or (
+                any(_contem_termo(_normalizar(k), titulo_norm) for k in regras.keywords_com_ia or [])
+                and any(_contem_termo(_normalizar(t), titulo_norm) for t in regras.termos_ia or [])
+            )
         )
 
         bate_ambiguo = any(

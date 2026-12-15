@@ -21,6 +21,14 @@ KEYWORDS_CARGO_FORTE = [
     "Product Operations",
     "Product Ops",
     "Analista de Produto Digital",
+    # Plural e forma sem "de" (dez/2026): "Analista Produtos Digitais JR"
+    # (Bradesco) foi inscrição dele e caía fora — "Analista de Produtos" é
+    # ambíguo e "digitais" não batia "digital". "Produtos Digitais" só
+    # existe em tecnologia; Sênior/Especialista/Coordenador continuam
+    # barrados pelo nível. "Negócios Digitais" é o mesmo caso ("Analista
+    # Negócios Digitais Pl", Caixa Vida e Previdência, também inscrição).
+    "Produtos Digitais",
+    "Negócios Digitais",
     "Dono do Produto",
     # Cargo que o usuário já ocupou (estagiário de Business Architect na
     # Yuca) e que descreve o que ele faz de mais distintivo: desenhar e
@@ -67,6 +75,19 @@ KEYWORDS_CARGO_FORTE = [
     "Analista de Automações",
     "Analista de Processos e Automação",
     "Dueño de Producto",
+    # Forward Deployed Engineer / AI deployment (dez/2026, pedido do usuário
+    # depois de ser chamado no LinkedIn pra uma vaga dessas): quem fica do
+    # lado do cliente configurando IA, integrações e orquestração de agentes
+    # e conversa de negócio com a diretoria — o meio-termo técnico-comercial
+    # do que ele já faz com Make, APIs e agentes. FORTE: esses nomes só
+    # existem em tecnologia. "Engineer"/"Engenheiro" sozinhos continuam fora
+    # (é o que mantém vaga de dev longe do radar); entra só esta família.
+    # "Forward Deployed" cobre "Forward Deployed (AI/Software) Engineer";
+    # "Forward Deployment" é a grafia que recrutador brasileiro usa.
+    "Forward Deployed",
+    "Forward Deployment",
+    "AI Deployment",
+    "Deployment Strategist",
 ]
 
 # Cargo ambíguo: título que também é usado em vaga sem nada a ver com
@@ -143,6 +164,7 @@ QUALIFICADORES_DOMINIO = [
     "ti",
     "it",
     "digital",
+    "digitais",
     "software",
     "sistemas",
     "plataforma",
@@ -215,8 +237,47 @@ KEYWORDS = KEYWORDS_CARGO_FORTE + KEYWORDS_CARGO_AMBIGUO
 # Manager Pleno" ou "Gerente de Produto Jr" está contratando no nível dele, e
 # vaga de PM sem palavra de tecnologia no título caía fora. Já está em
 # KEYWORDS (ambíguo), então já é termo de busca.
-KEYWORDS_CARGO_COM_NIVEL = ["Product Manager", "Gerente de Produto"]
+#
+# "Analista de Negócios"/"Business Analyst" entraram pelo mesmo caminho (dez/
+# 2026, pedido do usuário): tem alerta de "Analista de negócios" no LinkedIn,
+# e "Analista de Negócios | Pleno" (iFood) caía fora por não ter palavra de
+# tecnologia no título. Sem nível continuam ambíguos. "Analista Negócios" (sem
+# o "de", como o alerta do iFood escreve) só aqui, não em KEYWORDS: não precisa
+# virar termo de busca, a busca do portal já acha as duas grafias.
+KEYWORDS_CARGO_COM_NIVEL = [
+    "Product Manager",
+    "Gerente de Produto",
+    "Analista de Negócios",
+    "Analista Negócios",
+    "Business Analyst",
+]
 NIVEIS_QUE_CONFIRMAM_CARGO = ["Júnior", "Pleno"]
+
+# Cargo que conta como FORTE quando o título também fala de IA (dez/2026,
+# pedido do usuário: o LinkedIn sugeriu "Arquiteto de Soluções IA", parecido
+# com Forward Deployed Engineer). "Arquiteto de Soluções" sozinho é vaga de
+# infra/cloud/ERP (AWS, Salesforce, SAP) — por isso não vai como ambíguo, que
+# aceitaria "cloud"/"software" de QUALIFICADORES_DOMINIO. Só passa com IA no
+# título. Não entra em KEYWORDS (cada variante viraria termo de busca): a
+# busca fica em TERMOS_CARGO_EXTRA.
+KEYWORDS_CARGO_COM_IA = [
+    "Arquiteto de Soluções",
+    "Arquiteta de Soluções",
+    "Arquiteto de Solução",
+    "Arquiteta de Solução",
+    "Solutions Architect",
+    "Solution Architect",
+]
+# Borda de palavra (ver _contem_termo): "ia"/"ai" não batem dentro de outra
+# palavra ("mumbai", "social"), por isso "GenAI" precisa de entrada própria.
+TERMOS_IA_TITULO = [
+    "IA",
+    "AI",
+    "Inteligência Artificial",
+    "Artificial Intelligence",
+    "GenAI",
+    "LLM",
+]
 
 # Termos de busca enviados a cada site. Ficam separados das KEYWORDS de
 # propósito: TERMOS_BUSCA é a rede ampla (o que é pesquisado em cada site,
@@ -252,6 +313,10 @@ TERMOS_CARGO_EXTRA = [
     "business operations",
     "analista de automacao de processos",
     "inteligencia artificial aplicada",
+    # Ver KEYWORDS_CARGO_COM_IA: a regra aceita as variantes, a busca só
+    # precisa das duas grafias mais comuns.
+    "arquiteto de soluções ia",
+    "ai solutions architect",
 ]
 
 TERMOS_CARGO = sorted(set(k.lower() for k in KEYWORDS) | set(TERMOS_CARGO_EXTRA))
@@ -650,7 +715,8 @@ REQUISITOS_QUE_TEM = {
     "APIs e integrações": ["api", "apis", "integracao", "integracoes", "webhook"],
     # "make" ficou de fora: em inglês é verbo ("make an impact").
     "automação (n8n/low-code)": ["n8n", "zapier", "low-code", "no-code", "lowcode", "nocode", "rpa", "automacao de processos"],
-    "IA generativa": ["ia generativa", "genai", "llm", "llms", "chatgpt", "agentes de ia", "agente de ia", "inteligencia artificial"],
+    "IA generativa": ["ia generativa", "genai", "llm", "llms", "chatgpt", "agentes de ia", "agente de ia", "inteligencia artificial",
+                      "mcp", "model context protocol", "ia agentica", "agentic"],
     "discovery": ["discovery", "pesquisa com usuarios", "ux research", "entrevistas com usuarios"],
     "funil e growth": ["funil", "conversao", "retencao", "growth"],
     "inglês": ["ingles", "english"],

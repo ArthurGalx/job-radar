@@ -24,6 +24,8 @@ from config import (
     KEYWORDS_CARGO_AMBIGUO,
     KEYWORDS_CARGO_COM_NIVEL,
     NIVEIS_QUE_CONFIRMAM_CARGO,
+    KEYWORDS_CARGO_COM_IA,
+    TERMOS_IA_TITULO,
     QUALIFICADORES_DOMINIO,
     FERRAMENTAS_TITULO,
     QUALIFICADORES_CARGO,
@@ -153,6 +155,9 @@ _REGRAS_BR = RegrasFiltro(
     # "Product Manager Pleno" passa como cargo forte (ver config.py).
     keywords_com_nivel=KEYWORDS_CARGO_COM_NIVEL,
     niveis_que_confirmam_cargo=NIVEIS_QUE_CONFIRMAM_CARGO,
+    # "Arquiteto de Soluções IA" passa; sem IA no título, não (ver config.py).
+    keywords_com_ia=KEYWORDS_CARGO_COM_IA,
+    termos_ia=TERMOS_IA_TITULO,
 )
 
 # Eixo secundário (Ibéria): mesma regra de cargo, cidade europeia em vez de

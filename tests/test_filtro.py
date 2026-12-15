@@ -458,3 +458,116 @@ def test_product_manager_pleno_conta_como_cargo_forte():
     job = Job(titulo="Product Manager Pleno", empresa="X", local="São Paulo, SP",
               link="https://teste.invalido/pm", site="LinkedIn", modalidade="Presencial")
     assert job.motivo_aprovacao(PERFIL_BR.regras) == "Cargo forte"
+
+
+# Forward Deployed Engineer / AI deployment (dez/2026): a família entra como
+# cargo forte, mas "Engineer" sozinho continua fora, e o nível continua
+# barrando Sênior/Especialista como em qualquer outro cargo.
+@pytest.mark.parametrize("titulo, esperado", [
+    ("Forward Deployed Engineer", True),
+    ("Forward Deployment Engineer (FDE) - GTM", True),
+    ("Forward Deployed AI Engineer", True),
+    ("AI Deployment Engineer", True),
+    ("Deployment Strategist", True),
+    ("Forward Deployed Engineer Pleno", True),
+    ("Senior Forward Deployed Engineer", False),
+    ("AI Deployment Specialist", False),
+    ("Software Engineer", False),
+    ("AI Engineer", False),
+    ("Deployment Engineer", False),
+])
+def test_forward_deployed_engineer(titulo, esperado):
+    job = Job(titulo=titulo, empresa="X", local="São Paulo, SP",
+              link="https://teste.invalido/fde", site="LinkedIn", modalidade="Híbrido")
+    assert job.combina_com(PERFIL_BR.regras) == esperado
+    if esperado:
+        assert job.motivo_aprovacao(PERFIL_BR.regras) == "Cargo forte"
+
+
+# Produtos/Negócios Digitais no plural e sem "de" (dez/2026): eram
+# inscrições dele que o filtro descartava. "Analista de Produtos" sozinho
+# continua ambíguo (pode ser produto de seguro, de varejo...).
+@pytest.mark.parametrize("titulo, esperado", [
+    ("Analista Produtos Digitais JR", True),
+    ("Analista de Produtos Digitais PL", True),
+    ("Analista Negócios Digitais Pl", True),
+    ("Analista de Projetos Digitais", True),       # "digitais" qualifica como "digital"
+    ("Analista de Produtos Digitais SR", False),   # nível continua barrando
+    ("Coordenador de Produtos Digitais", False),
+    ("Pessoa Analista de Produtos Jr", False),     # sem domínio: continua ambíguo
+])
+def test_produtos_digitais(titulo, esperado):
+    job = Job(titulo=titulo, empresa="X", local="São Paulo, SP",
+              link="https://teste.invalido/pd", site="LinkedIn", modalidade="Híbrido")
+    assert job.combina_com(PERFIL_BR.regras) == esperado
+
+
+# "Analista de Negócios"/"Business Analyst" Jr/Pleno passam sem palavra de
+# tecnologia (pedido do usuário, dez/2026); sem nível ou sênior, não.
+@pytest.mark.parametrize(
+    "titulo,esperado",
+    [
+        ("Analista de Negócios | Pleno", True),
+        ("Analista Negócios Pleno", True),
+        ("Business Analyst Jr", True),
+        ("Business Analyst | Mid (Remoto)", True),
+        ("Analista de Negócios", False),
+        ("Senior Business Analyst", False),
+        ("Analista de Negócios Sênior", False),
+        ("Analista de Novos Negócios", False),
+    ],
+)
+def test_analista_de_negocios_com_nivel(titulo, esperado):
+    job = Job(
+        titulo=titulo,
+        empresa="X",
+        local="São Paulo, SP",
+        link="https://teste.invalido/negocios",
+        site="LinkedIn",
+        modalidade="Híbrido",
+    )
+    assert job.combina_com(PERFIL_BR.regras) is esperado
+
+
+# "Arquiteto de Soluções" só passa com IA no título: sem isso é vaga de
+# infra/cloud/ERP.
+@pytest.mark.parametrize(
+    "titulo,esperado",
+    [
+        ("Arquiteto(a) de Soluções IA", True),
+        ("Arquiteto de Soluções de IA", True),
+        ("Arquiteta de Soluções em IA Generativa", True),
+        ("Arquiteto de Solução - Inteligência Artificial", True),
+        ("AI Solutions Architect", True),
+        ("Solutions Architect - GenAI", True),
+        ("Arquiteto de Soluções Cloud", False),
+        ("Solutions Architect AWS", False),
+        ("Arquiteto de Soluções Salesforce", False),
+        ("Senior AI Solutions Architect", False),
+    ],
+)
+def test_arquiteto_de_solucoes_ia(titulo, esperado):
+    job = Job(
+        titulo=titulo,
+        empresa="X",
+        local="São Paulo, SP",
+        link="https://teste.invalido/arquiteto",
+        site="LinkedIn",
+        modalidade="Híbrido",
+    )
+    assert job.combina_com(PERFIL_BR.regras) is esperado
+    if esperado:
+        assert job.motivo_aprovacao(PERFIL_BR.regras).startswith("Cargo forte")
+
+
+@pytest.mark.parametrize(
+    "titulo,nivel",
+    [
+        ("Business Analyst | Mid (Remoto)", "Pleno"),
+        ("Product Manager Mid-level", "Pleno"),
+        ("Product Manager, Mid-Market", "Não especificado"),
+        ("Business Analyst Mid-Senior", "Sênior"),
+    ],
+)
+def test_mid_e_pleno(titulo, nivel):
+    assert _detectar_senioridade(titulo) == nivel
