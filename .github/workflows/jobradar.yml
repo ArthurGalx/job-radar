@@ -13,7 +13,14 @@ on:
     #   quem dispara é o ciclo das 20h (23:00 UTC).
     # - o perfil internacional está DESLIGADO no automático (ver PERFIS
     #   abaixo), então nenhum ciclo do cron traz vaga de fora.
-    - cron: "0 11,14,17,20,23,2 * * *"
+    #
+    # Minuto 23, não 0 (dez/2026). MEDIDO no histórico de runs: dos 6
+    # ciclos agendados, o GitHub disparou 2 a 4 por dia em novembro e só 1
+    # por dia de 10 a 14/12 (sempre o das 23h, chegando entre 23h e 01h40).
+    # A doc do GitHub avisa que o evento schedule atrasa ou é descartado em
+    # pico de carga, e que o pico é o começo de cada hora. Com um ciclo só,
+    # a lista dos horários de inscrição (que sai no ciclo das 17h) não saía.
+    - cron: "23 11,14,17,20,23,2 * * *"
   # Disparo manual aceita escolher o perfil. O cron continua rodando os
   # dois, como sempre — isso existe pro caso de querer medir volume ou
   # testar uma mudança de config sem soltar o pipeline inteiro de uma vez
