@@ -14,7 +14,7 @@ from database import database
 from job import Job
 from notifier import telegram
 from notifier.telegram import _teclado_apos_acao, enviar_vitrine, montar_vitrine
-from perfis import PERFIL_BR
+from perfis import PERFIL_BR, PERFIL_INTL
 from utils.sessoes import (
     FUSO_BRASILIA,
     descrever_sessao,
@@ -280,3 +280,21 @@ def test_lista_e_vitrine_usam_a_mesma_consulta_a_agenda(monkeypatch):
     monkeypatch.setattr(main, "_enviar_vitrine_do_dia", lambda p, a, s: chamadas.append("vitrine"))
     main._enviar_digest_diario(PERFIL_BR)
     assert chamadas == ["agenda", "lista", "vitrine"]
+
+
+def test_vitrine_do_internacional_tem_o_nome_do_perfil(robo):
+    main._enviar_vitrine_do_dia(PERFIL_INTL, _brt(16, 18, 40), _PADRAO)
+    assert robo["enviadas"][0][0] == "🌎 Internacional · Vitrine de quarta, 16/12"
+    assert "vitrine_ultima_internacional" in robo["meta"]
+
+
+def test_perfil_que_ja_buscou_hoje_ainda_entrega_lista_e_vitrine(monkeypatch):
+    # O internacional busca uma vez por dia (primeiro ciclo), mas a lista
+    # do horário de inscrição sai no ciclo das 17h.
+    chamadas = []
+    monkeypatch.setattr(main, "processar_feedback_pendente", lambda **k: None)
+    monkeypatch.setattr(main, "_perfil_ja_rodou_hoje", lambda p: True)
+    monkeypatch.setattr(main, "ciclo_de_busca", lambda p: chamadas.append(("busca", p.chave)))
+    monkeypatch.setattr(main, "_enviar_digest_diario", lambda p: chamadas.append(("entrega", p.chave)))
+    main._rodar_um_ciclo_de_cada([PERFIL_INTL])
+    assert chamadas == [("entrega", "internacional")]

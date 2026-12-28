@@ -153,6 +153,12 @@ _MERCADOS_REMOTO = {
     "alemanha": "Alemanha",
     "latam": "LATAM",
     "latin america": "LATAM",
+    "south america": "LATAM",
+    # "Americas Remote" / "AMER" (dez/2026, ATS de empresa de fora): inclui
+    # o Brasil, então o perfil internacional aceita. "North America" não
+    # bate aqui (a chave é "americas", com borda de palavra).
+    "americas": "Américas",
+    "amer": "Américas",
     "america latina": "LATAM",
     "europe": "Europa",
     "europa": "Europa",
@@ -451,6 +457,10 @@ def _mercados_correspondentes(candidato: str) -> set[str]:
     }
     if encontrados:
         return encontrados
+    # "Home based - Worldwide" (Canonical) sobra como "home - worldwide":
+    # sem país nenhum e com "worldwide" no meio, é remoto sem restrição.
+    if any(re.search(rf"\b{p}\b", candidato) for p in _MERCADOS_SEM_RESTRICAO):
+        return set()
     # MEDIDO: filtro de mercado era blocklist disfarçada de allowlist —
     # país fora do dicionário (Vietnã, Nigéria, Polônia, Filipinas...)
     # devolvia conjunto vazio aqui, e conjunto vazio é tratado por
@@ -690,7 +700,13 @@ _COMPOSTOS_DE_CARGO = re.compile(
     r"|project\s+manager"
     r"|gerente\s+de\s+produtos?"
     r"|gerente\s+de\s+producto"
-    r"|gestor\s+de\s+produtos?",
+    r"|gestor\s+de\s+produtos?"
+    # Em inglês, "Specialist" é muitas vezes o NOME do cargo, não o nível
+    # (dez/2026, perfil internacional): "Implementation Specialist" e
+    # "Automation Specialist" são cargo de entrada em empresa de software.
+    # "Senior Automation Specialist" continua Sênior pelo "senior".
+    r"|(?:implementation|automation|onboarding|integrations?|crm|hubspot"
+    r"|pre-?\s?sales|customer\s+success)\s+specialist",
     re.IGNORECASE,
 )
 
@@ -892,21 +908,26 @@ _GRUPOS_AFINIDADE = {
     "ia": (
         "inteligencia artificial", "artificial intelligence", "ia generativa",
         "genai", "llm", "chatgpt", "openai", "copilot", "chatbot", "agente de ia",
+        "generative ai", "ai agent", "ai agents",
     ),
     "automacao": (
         "automacao", "automation", "no-code", "low-code", "nocode", "lowcode",
         "make", "zapier", "n8n", "rpa", "workflow",
     ),
-    "integracao": ("api", "apis", "integracao", "integracoes", "webhook", "webhooks"),
+    "integracao": ("api", "apis", "integracao", "integracoes", "webhook", "webhooks", "integration", "integrations"),
     "dados": (
         "power bi", "powerbi", "looker", "metabase", "bigquery", "sql",
-        "analytics", "kpi", "kpis", "metricas", "dashboard", "dashboards",
+        "analytics", "kpi", "kpis", "metricas", "dashboard", "dashboards", "metrics",
     ),
     "discovery": (
         "discovery", "pesquisa com usuario", "entrevista", "entrevistas",
         "hipotese", "hipoteses", "validacao", "ux research",
+        "user research", "user interviews", "hypothesis",
     ),
-    "experiencia": ("nps", "csat", "jornada do cliente", "experiencia do cliente", "cx"),
+    "experiencia": (
+        "nps", "csat", "jornada do cliente", "experiencia do cliente", "cx",
+        "customer journey", "customer experience",
+    ),
 }
 _TETO_AFINIDADE = 3
 
@@ -917,7 +938,11 @@ _TETO_AFINIDADE = 3
 # Anos de experiência: ele é PO desde jan/2026. Vaga pedindo 5+ anos é
 # outra faixa, e o número aparece com frequência na descrição — é o sinal
 # mais confiável de "não é pra mim" que dá pra extrair de texto.
-_PADRAO_ANOS_ALTOS = re.compile(r"(?<!\w)([5-9]|1\d)\s*\+?\s*(?:a\s*\d+\s*)?anos?(?!\w)")
+# "years" (dez/2026): o perfil internacional traz descrição em inglês
+# ("5+ years of experience", "5 to 8 years").
+_PADRAO_ANOS_ALTOS = re.compile(
+    r"(?<!\w)([5-9]|1\d)\s*\+?\s*(?:(?:a|to|-)\s*\d+\s*)?(?:anos?|years?)(?!\w)"
+)
 _PESO_ANOS_ALTOS = -2
 
 # Certificação: PSPO/CSPO/SAFe/PMP aparecem em 2 das 10, e ele não tem

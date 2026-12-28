@@ -74,6 +74,17 @@ KEYWORDS_CARGO_FORTE = [
     "Analista de Automação",
     "Analista de Automações",
     "Analista de Processos e Automação",
+    # Foco em automação também no Brasil (dez/2026, pedido do usuário).
+    # Implantação é configurar o software no cliente e integrar sistemas,
+    # a mesma família de Implementation/Forward Deployed. Implantação de
+    # ERP continua fora por TERMOS_EXCLUIDOS_TITULO (erp, totvs, sap).
+    # "Automation Specialist" não é nível em inglês (ver _COMPOSTOS_DE_CARGO
+    # em job.py); "Especialista em Automação" continua barrado como nível.
+    "Analista de Implantação",
+    "Consultor de Implantação",
+    "Analista de RPA",
+    "AI Automation",
+    "Automation Specialist",
     "Dueño de Producto",
     # Forward Deployed Engineer / AI deployment (dez/2026, pedido do usuário
     # depois de ser chamado no LinkedIn pra uma vaga dessas): quem fica do
@@ -88,6 +99,44 @@ KEYWORDS_CARGO_FORTE = [
     "Forward Deployment",
     "AI Deployment",
     "Deployment Strategist",
+    # Três áreas novas (dez/2026, pedido do usuário: "outro tipo de vaga pra
+    # passar também"), escolhidas pelo histórico de Make, APIs e agentes de
+    # IA e por contratarem júnior/pleno em empresa de software.
+    #
+    # Pré-vendas técnica: montar a demonstração e a prova de conceito pro
+    # cliente. "Pré-Vendas" sozinho fica AMBÍGUO abaixo: no Brasil muitas
+    # vezes é SDR (ligação de prospecção), outra profissão.
+    "Pré-Vendas Técnico",
+    "Pré-Vendas Técnica",
+    "Engenheiro de Pré-Vendas",
+    "Solutions Engineer",
+    "Pre-Sales Engineer",
+    "Presales Engineer",
+    # Customer Success técnico e onboarding: colocar o cliente pra usar o
+    # produto. "Customer Success" sozinho fica ambíguo/com nível abaixo.
+    "Customer Success Técnico",
+    "CS Técnico",
+    "Customer Success Engineer",
+    "Technical Customer Success",
+    # "Analista de Customer Success" é título de empresa de software quase
+    # sempre (varejo e banco chamam de atendimento/relacionamento).
+    "Analista de Customer Success",
+    "Analista de Sucesso do Cliente",
+    "Analista de Onboarding",
+    "Onboarding Specialist",
+    "Analista de Implementação",
+    # CRM e automação de marketing: régua de e-mail, fluxo no HubSpot/RD
+    # Station, integração do CRM — automação na prática. "Analista de
+    # Automação de Marketing" já passa por "Analista de Automação".
+    "Analista de CRM",
+    "CRM Analyst",
+    "Automação de Marketing",
+    "Marketing Automation",
+    "Marketing Operations",
+    "Marketing Ops",
+    "Revenue Operations",
+    "RevOps",
+    "HubSpot",
 ]
 
 # Cargo ambíguo: título que também é usado em vaga sem nada a ver com
@@ -142,6 +191,15 @@ KEYWORDS_CARGO_AMBIGUO = [
     "Project Manager",
     "Program Manager",
     "Analista de Performance",
+    # Dez/2026, ver as três áreas novas no fim de KEYWORDS_CARGO_FORTE.
+    "Pré-Vendas",
+    "Pré Vendas",
+    "Pre-Sales",
+    "Presales",
+    "Sales Engineer",
+    "Engenheiro de Soluções",
+    "Customer Success",
+    "Sucesso do Cliente",
 ]
 
 # Termo que precisa aparecer junto no título quando o cargo é ambíguo, pra
@@ -250,6 +308,10 @@ KEYWORDS_CARGO_COM_NIVEL = [
     "Analista de Negócios",
     "Analista Negócios",
     "Business Analyst",
+    # "Analista de Customer Success Jr" é vaga de empresa de software quase
+    # sempre; sem nível, pede palavra de tecnologia no título.
+    "Customer Success",
+    "Sucesso do Cliente",
 ]
 NIVEIS_QUE_CONFIRMAM_CARGO = ["Júnior", "Pleno"]
 
@@ -689,6 +751,9 @@ TERMOS_EXCLUIDOS_TITULO = [
     "automacao industrial", "automacao e controle",
     # Qualidade de software.
     "qa", "quality assurance", "tester", "teste", "testes",
+    # Prospecção por telefone (dez/2026): "Pré-Vendas (SDR)" é vendas, não
+    # a pré-venda técnica que entrou nas keywords.
+    "sdr", "bdr", "telemarketing",
 ]
 
 # Nível barrado pelo título (ver _detectar_senioridade em job.py). MEDIDO
@@ -707,23 +772,29 @@ NIVEIS_EXCLUIDOS = ["Sênior", "Especialista", "Liderança"]
 # Ao fazer um curso do plano (Jira, PSPO I, CS50 Python...), mova o item
 # de LACUNAS_CURRICULO pra REQUISITOS_QUE_TEM.
 REQUISITOS_QUE_TEM = {
-    "dados e KPIs": ["kpi", "kpis", "metricas", "indicadores", "analise de dados", "dashboard", "metabase"],
+    # Termos em inglês (dez/2026): a descrição de vaga de fora vem em inglês.
+    "dados e KPIs": ["kpi", "kpis", "metricas", "indicadores", "analise de dados", "dashboard", "metabase",
+                     "metrics", "data analysis"],
     "SQL": ["sql", "bigquery"],
-    "backlog e priorização": ["backlog", "priorizacao", "priorizar", "roadmap"],
+    "backlog e priorização": ["backlog", "priorizacao", "priorizar", "roadmap", "prioritization", "prioritize"],
     "Scrum/Kanban": ["scrum", "kanban", "metodologias ageis", "metodologia agil"],
-    "histórias e critérios de aceite": ["historias de usuario", "user stories", "user story", "criterios de aceite", "criterios de aceitacao"],
-    "APIs e integrações": ["api", "apis", "integracao", "integracoes", "webhook"],
+    "histórias e critérios de aceite": ["historias de usuario", "user stories", "user story", "criterios de aceite", "criterios de aceitacao",
+                                         "acceptance criteria"],
+    "APIs e integrações": ["api", "apis", "integracao", "integracoes", "webhook", "integration", "integrations"],
     # "make" ficou de fora: em inglês é verbo ("make an impact").
-    "automação (n8n/low-code)": ["n8n", "zapier", "low-code", "no-code", "lowcode", "nocode", "rpa", "automacao de processos"],
+    "automação (n8n/low-code)": ["n8n", "zapier", "low-code", "no-code", "lowcode", "nocode", "rpa", "automacao de processos",
+                                 "process automation", "workflow automation"],
     "IA generativa": ["ia generativa", "genai", "llm", "llms", "chatgpt", "agentes de ia", "agente de ia", "inteligencia artificial",
-                      "mcp", "model context protocol", "ia agentica", "agentic"],
-    "discovery": ["discovery", "pesquisa com usuarios", "ux research", "entrevistas com usuarios"],
-    "funil e growth": ["funil", "conversao", "retencao", "growth"],
+                      "mcp", "model context protocol", "ia agentica", "agentic",
+                      "generative ai", "ai agent", "ai agents", "artificial intelligence"],
+    "discovery": ["discovery", "pesquisa com usuarios", "ux research", "entrevistas com usuarios",
+                  "user research", "user interviews"],
+    "funil e growth": ["funil", "conversao", "retencao", "growth", "funnel", "conversion", "retention"],
     "inglês": ["ingles", "english"],
 }
 LACUNAS_CURRICULO = {
     "Jira/Confluence": ["jira", "confluence", "azure devops"],
-    "certificação de PO/ágil": ["pspo", "cspo", "psm", "pmp", "certificacao"],
+    "certificação de PO/ágil": ["pspo", "cspo", "psm", "pmp", "certificacao", "certification"],
     "Python": ["python"],
     "nuvem (AWS/Azure/GCP)": ["aws", "gcp", "google cloud", "cloud computing"],
 }

@@ -52,18 +52,18 @@ from config_intl import (
     TERMOS_BUSCA_INTL,
     TERMOS_POR_CICLO_INTL,
     LOCATIONS_INTL,
-    DOMINIOS_INDEED_INTL,
     CIDADES_INTL,
     ATIVAR_EIXO_IBERICO,
     MERCADOS_REMOTO_ACEITOS_INTL,
     TERMOS_EXCLUIDOS_INTL,
+    KEYWORDS_COM_NIVEL_INTL,
+    EMPRESAS_ATS_INTL,
 )
 from job import RegrasFiltro
 from scrapers.ats import AtsScraper
 from scrapers.geekhunter import GeekHunterScraper
 from scrapers.gupy import GupyScraper
 from scrapers.indeed import IndeedScraper
-from scrapers.indeed_intl import IndeedIntlScraper
 from scrapers.jobs99 import Jobs99Scraper
 from scrapers.linkedin import LinkedInScraper
 from scrapers.linkedin_intl import LinkedInIntlScraper
@@ -290,8 +290,18 @@ _REGRAS_INTL = RegrasFiltro(
     # declara "US only" segue barrada.
     termos_excluidos=TERMOS_EXCLUIDOS_INTL + TERMOS_EXCLUIDOS_TITULO,
     # Mesmo corte de nível do perfil BR — zero inscrição em sênior/
-    # especialista/liderança vale pra vaga em Portugal também.
+    # especialista/liderança.
     niveis_excluidos=NIVEIS_EXCLUIDOS,
+    # As regras que o perfil BR ganhou em dez/2026 valem aqui também:
+    # cargo com nível ("Business Analyst Jr"/"Mid") e Arquiteto de
+    # Soluções só com IA no título ("AI Solutions Architect").
+    keywords_com_nivel=KEYWORDS_COM_NIVEL_INTL,
+    niveis_que_confirmam_cargo=NIVEIS_QUE_CONFIRMAM_CARGO,
+    keywords_com_ia=KEYWORDS_CARGO_COM_IA,
+    termos_ia=TERMOS_IA_TITULO,
+    # Mesma nota de setor restrito (cláusula de não concorrência).
+    setores_restritos=SETORES_RESTRITOS,
+    empresas_setor_restrito=EMPRESAS_SETOR_RESTRITO,
 )
 
 # Eixo secundário (Ibéria): vaga presencial/híbrida em Portugal/Espanha,
@@ -309,24 +319,25 @@ _REGRAS_INTL_IBERIA = RegrasFiltro(
 # WeWorkRemotely SAIU deste perfil (nov/2026): é agregador de remoto
 # global, e o perfil passou a mirar PO/PM em Lisboa e no Porto. Continua no
 # perfil BR, onde o filtro de mercado só aceita remoto Brasil/LATAM.
+# Dez/2026, remoto em inglês: LinkedIn na América Latina (só remoto),
+# WeWorkRemotely (agregador de vaga 100% remota, volta pra cá) e o ATS de
+# empresas de fora que contratam no Brasil/LATAM. O Indeed de Portugal
+# saiu junto com Lisboa/Porto.
 _SCRAPERS_INTL = [
-    DefinicaoScraper(LinkedInIntlScraper, FREQUENCIA_ALTA, {"locations": LOCATIONS_INTL}),
-    DefinicaoScraper(IndeedIntlScraper, FREQUENCIA_ALTA, {"dominios": DOMINIOS_INDEED_INTL}),
+    DefinicaoScraper(AtsScraper, FREQUENCIA_ALTA, {"empresas": EMPRESAS_ATS_INTL}),
+    DefinicaoScraper(
+        LinkedInIntlScraper, FREQUENCIA_ALTA,
+        {"locations": LOCATIONS_INTL, "somente_remoto": True},
+    ),
+    DefinicaoScraper(WeWorkRemotelyIntlScraper, FREQUENCIA_ALTA),
 ]
 
-# Mira PO/PM presencial ou híbrido em Lisboa e no Porto desde nov/2026
-# (era remoto global: 12 vagas, nenhuma inscrição).
-#
-# DESLIGADO no automático: o cron roda só o perfil Brasil (ver PERFIS no
-# .github/workflows/jobradar.yml). O usuário não tem autorização de
-# trabalho nos EUA nem no Reino Unido, que eram os dois mercados que ele
-# tinha pedido pra priorizar aqui — sem isso, este perfil entrega
-# principalmente vaga que ele não pode aceitar.
-#
-# Nada foi apagado: o perfil continua completo e selecionável no disparo
-# manual do workflow. Vaga REMOTA de empresa de fora que contrata no Brasil
-# não se perde com isso — ela chega pelo perfil BRASIL, que aceita mercado
-# "Brasil"/"LATAM" e já inclui o WeWorkRemotely entre as fontes.
+# RELIGADO em dez/2026 mirando vaga REMOTA em inglês de empresa de fora,
+# aberta pra quem está no Brasil ou na América Latina (contrato PJ/
+# contractor — o usuário não precisa de visto pra isso). Antes mirava PO/PM
+# presencial em Lisboa/Porto e estava desligado. Roda uma vez por dia (o
+# primeiro ciclo do dia), e a lista dos horários de inscrição e a vitrine
+# saem por perfil, com o nome "Internacional" no título.
 PERFIL_INTL = Perfil(
     chave="internacional",
     nome="Internacional",
