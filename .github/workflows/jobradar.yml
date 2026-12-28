@@ -11,8 +11,8 @@ on:
     # - DIGEST_HORA_UTC (config.py) precisa apontar pra uma hora em que
     #   ainda exista ciclo agendado, senão o digest diário nunca sai. Hoje
     #   quem dispara é o ciclo das 20h (23:00 UTC).
-    # - o perfil internacional está DESLIGADO no automático (ver PERFIS
-    #   abaixo), então nenhum ciclo do cron traz vaga de fora.
+    # - o perfil internacional busca no primeiro ciclo do dia (ver PERFIS
+    #   abaixo e uma_vez_por_dia em perfis.py).
     #
     # Minuto 23, não 0 (dez/2026). MEDIDO no histórico de runs: dos 6
     # ciclos agendados, o GitHub disparou 2 a 4 por dia em novembro e só 1
@@ -32,7 +32,7 @@ on:
       perfis:
         description: "Perfis a rodar neste disparo"
         type: choice
-        default: "brasil"
+        default: "brasil internacional"
         options:
           - "brasil"
           - "brasil internacional"
@@ -85,12 +85,11 @@ jobs:
           # for confiável. `type: choice` já limita as opções, mas o padrão
           # seguro não custa nada.
           #
-          # O cron roda SÓ O BRASIL desde que o usuário informou não ter
-          # autorização de trabalho nos EUA nem no Reino Unido — sem isso, o
-          # perfil internacional entregaria justamente a vaga que ele não
-          # pode aceitar. O perfil continua existindo e selecionável no
-          # disparo manual (ver perfis.py), pra caso a situação mude.
-          PERFIS: ${{ github.event.inputs.perfis || 'brasil' }}
+          # O cron roda os DOIS perfis desde dez/2026: o internacional
+          # voltou mirando vaga remota em inglês aberta pro Brasil/LATAM
+          # (contrato PJ, sem precisar de visto — ver perfis.py). Ele busca
+          # uma vez por dia; nos outros ciclos só entrega lista e vitrine.
+          PERFIS: ${{ github.event.inputs.perfis || 'brasil internacional' }}
           # Disparo manual ignora a cadência diária: quem apertou o botão
           # está pedindo aquele perfil AGORA, e a cadência existe pra
           # controlar o automático (ver uma_vez_por_dia em perfis.py). No

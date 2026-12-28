@@ -41,15 +41,20 @@ class LinkedInIntlScraper(BaseScraper):
     pipeline internacional muda pra REGRAS_INTL.
     """
 
-    def __init__(self, termos_busca: list[str], locations: list[str]):
+    def __init__(self, termos_busca: list[str], locations: list[str], somente_remoto: bool = False):
         self.termos_busca = termos_busca
         self.locations = locations
+        # Perfil internacional remoto (dez/2026): só a passada f_WT=2. A
+        # nacional traria vaga presencial que o filtro descarta, e cada
+        # busca a mais aproxima o rate-limit do LinkedIn (HTTP 429).
+        self.somente_remoto = somente_remoto
 
     def buscar_vagas(self) -> list[Job]:
         vagas: list[Job] = []
         for termo in self.termos_busca:
             for location in self.locations:
-                vagas.extend(self._buscar_termo(termo, location, remoto=False))
+                if not self.somente_remoto:
+                    vagas.extend(self._buscar_termo(termo, location, remoto=False))
                 vagas.extend(self._buscar_termo(termo, location, remoto=True))
 
         logger.info(f"[LinkedIn Intl] {len(vagas)} vaga(s) encontrada(s) no total")
@@ -133,7 +138,12 @@ class LinkedInIntlScraper(BaseScraper):
                                 empresa=empresa,
                                 local=local,
                                 link=link,
-                                site="LinkedIn Internacional",
+                                # "LinkedIn", não "LinkedIn Internacional"
+                                # (dez/2026): o mesmo nome busca a descrição
+                                # (encaixe e nota) e ganha o bônus da lista,
+                                # como a vaga do perfil Brasil. O perfil já
+                                # diz de onde ela veio.
+                                site="LinkedIn",
                                 publicado_em=publicado_em,
                                 modalidade=modalidade,
                             ))

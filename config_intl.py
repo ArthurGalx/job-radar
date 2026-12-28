@@ -19,68 +19,93 @@ from config import (  # noqa: F401
     IDIOMAS_NAO_FALADOS,
 )
 
-# Cargo em inglês e português — os dois idiomas em que o anúncio pode vir e
-# que o usuário lê.
+# VIROU REMOTO EM INGLÊS (dez/2026, pedido do usuário): vaga de empresa de
+# fora, remota, aberta pra quem está no Brasil ou na América Latina. Antes
+# (nov/2026) o perfil mirava PO/PM presencial em Lisboa e no Porto e estava
+# desligado. O usuário tem inglês avançado (Cultura Inglesa Master e imersão
+# em Bournemouth) e quer focar em automação.
 #
-# Escopo virou PRODUTO junto com o perfil BR (ver cabeçalho do config.py):
-# eram cargos de Dados/BI (Data Analyst, BI Analyst, Analista de Datos...).
-# Trainee NÃO entra aqui de propósito — programa de trainee é ritual de
-# empresa grande do mercado local, não existe como vaga remota contratando
-# estrangeiro; buscar isso lá fora só gastaria sessão de busca.
-#
-# O eixo de Data Annotation / AI Evaluator (Data Annotator, AI Trainer,
-# Search Quality Rater...) SAIU: é trabalho de rotular dado pra treinar IA,
-# nicho remoto que paga em dólar mas que não constrói carreira de produto —
-# fora do escopo pedido. Fácil de recolocar (é só voltar os 6 títulos e os
-# termos de busca correspondentes) se a prioridade mudar pra renda remota.
+# Cargos: produto (o que ele já buscava) mais as portas de entrada que mais
+# contratam latino-americano remoto e que batem com o currículo (Make,
+# APIs, agentes de IA, Business Architect): automação, implantação,
+# solutions/Forward Deployed, operações e Customer Success técnico.
+# Trainee continua fora: não existe como vaga remota pra estrangeiro.
 KEYWORDS_INTL = [
     "Product Owner",
     "Associate Product Manager",
     "Product Analyst",
     "Product Operations",
-    # Nomenclatura em português (a espanhola saiu junto com o resto do eixo
-    # hispanofalante — ver TERMOS_EXCLUIDOS_INTL).
     "Dono do Produto",
     # Forward Deployed Engineer / AI deployment: ver KEYWORDS_CARGO_FORTE.
     "Forward Deployed",
     "Forward Deployment",
     "AI Deployment",
+    "Deployment Strategist",
+    # Operações de negócio: o que ele fez como Business Architect.
+    "Business Architect",
+    "Business Operations",
+    "BizOps",
+    "AI Operations",
+    # Automação. "Automation Engineer" fica aqui com a blocklist de QA/
+    # indústria (TERMOS_EXCLUIDOS_INTL): em inglês ele também é teste de
+    # software e chão de fábrica.
+    "AI Automation",
+    "Automation Specialist",
+    "Automation Consultant",
+    "Automation Analyst",
+    "Automation Engineer",
+    "Process Automation",
+    "Workflow Automation",
+    "Business Automation",
+    "No-Code",
+    "Zapier",
+    "n8n",
+    # Implantação e solutions: configurar o produto no cliente, integrar
+    # sistema, treinar o time. "Specialist" aqui é nome do cargo, não nível
+    # (ver _COMPOSTOS_DE_CARGO em job.py).
+    "Implementation Specialist",
+    "Implementation Consultant",
+    "Implementation Analyst",
+    "Implementation Engineer",
+    "Onboarding Specialist",
+    "Integration Specialist",
+    "Integrations Specialist",
+    "Solutions Engineer",
+    "Solutions Consultant",
+    "Solutions Analyst",
+    # Customer Success técnico. "Customer Success Manager" sozinho fica de
+    # fora: é gestão de conta, sem parte técnica.
+    "Customer Success Engineer",
+    "Technical Customer Success",
 ]
 
 # MEDIDO contra as 1.168 vagas do jobs.db real: "Business Analyst" como
-# cargo FORTE (era assim quando o perfil buscava dados/BI) sozinho respondia
-# por ~60 das ~79 aprovações do perfil internacional — e o que entrava era
-# BA de ERP/Salesforce/SWIFT/Finance & Risk em Lisboa, Madrid, Querétaro:
-# cargo homônimo de outra especialidade, nada de produto. Passou pro eixo
-# AMBÍGUO (mesma regra do perfil BR): só conta com qualificador de domínio
-# junto no título.
-#
-# Esse perfil não tinha eixo ambíguo nenhum até aqui (keywords_ambiguo=[] em
-# perfis.py) — a simplicidade fazia sentido enquanto todo cargo da lista era
-# inequívoco; "Business Analyst" nunca foi.
+# cargo FORTE trazia BA de ERP/Salesforce/SWIFT em massa. Continua ambíguo
+# (precisa de domínio no título) ou forte com nível (KEYWORDS_COM_NIVEL_INTL).
 KEYWORDS_AMBIGUO_INTL = [
-    # Mesma correção do perfil BR (ver o MEDIDO em KEYWORDS_CARGO_AMBIGUO
-    # no config.py): "Product Manager" em indústria/varejo/farma é gerente
-    # de categoria, não produto digital — e boa parte do ruído medido veio
-    # justamente de Espanha, Portugal e Chile, que é onde ESTE perfil
-    # busca. Manter forte aqui só mudaria o canal por onde o mesmo lixo
-    # chega.
     "Product Manager",
     "Gerente de Produto",
     "Analista de Produto",
     "Analista de Produtos",
     "Business Analyst",
     "Analista de Negócios",
+    "Operations Analyst",
     "Project Manager",
     "Program Manager",
 ]
 
-# Mesmo papel do QUALIFICADORES_DOMINIO do config.py, em versão multilíngue:
-# confirma que o cargo ambíguo é de produto/tech.
+# Mesmo caminho do perfil BR (KEYWORDS_CARGO_COM_NIVEL): passa sem domínio
+# quando o título diz júnior/pleno ("Junior", "Jr", "Mid", "Mid-level").
+KEYWORDS_COM_NIVEL_INTL = [
+    "Product Manager",
+    "Business Analyst",
+    "Operations Analyst",
+]
+
+# Mesmo papel do QUALIFICADORES_DOMINIO do config.py, em inglês. Nenhum
+# termo aqui pode estar dentro de um cargo ambíguo acima ("business",
+# "product", "operations" se autoqualificariam).
 QUALIFICADORES_DOMINIO_INTL = [
-    # "product"/"producto"/"produto" fora pelo mesmo motivo do config.py:
-    # a palavra está dentro do próprio cargo ambíguo agora, então ela se
-    # autoqualificaria e o par nunca rejeitaria nada.
     "digital",
     "saas",
     "platform",
@@ -92,28 +117,47 @@ QUALIFICADORES_DOMINIO_INTL = [
     "marketplace",
     "agile",
     "scrum",
+    "tech",
+    "technology",
+    "technical",
+    "software",
+    "ai",
+    "ia",
+    "automation",
+    "workflow",
+    "no-code",
+    "low-code",
+    "integrations",
+    "api",
+    "data",
+    "crm",
+    "gtm",
+    "revops",
 ]
 
-# Termos de busca: cargo + sinal de idioma (português/espanhol/bilíngue) ou
-# +sinal de mercado (LATAM, Spanish Market). Não faz sentido buscar só
-# "data analyst" sozinho aqui — isso é o mundo inteiro sem filtro nenhum de
-# idioma, a maioria fora do nosso alcance.
-# REESCRITA (nov/2026): a lista mirava remoto global ("remote product
-# owner latam", "portuguese speaker"...) e rendeu 12 vagas e nenhuma
-# inscrição. O perfil passou a mirar PO/PM presencial ou híbrido em Lisboa
-# e no Porto — a busca já roda com location=Portugal (LOCATIONS_INTL), então
-# basta o cargo; a cidade é conferida depois por CIDADES_INTL.
+# Busca: os cargos acima em inglês. Rodízio de TERMOS_POR_CICLO_INTL por
+# dia (o perfil roda uma vez por dia), então a lista inteira passa em 2 dias.
 TERMOS_BUSCA_INTL = [
+    "automation specialist",
+    "ai automation",
+    "automation engineer",
+    "workflow automation",
+    "implementation specialist",
+    "implementation consultant",
+    "solutions engineer",
+    "solutions consultant",
+    "forward deployed engineer",
+    "ai solutions architect",
+    "customer success engineer",
     "product owner",
-    "product manager",
     "associate product manager",
     "product analyst",
-    "product owner junior",
-    "product manager junior",
-    "gestor de produto",
-    "dono do produto",
-    "forward deployed engineer",
-    "ai deployment",
+    "product operations",
+    "business analyst",
+    "business operations",
+    "no-code",
+    "zapier",
+    "n8n",
 ]
 
 # MEDIDO: filtro de cargo (KEYWORDS_INTL) nunca checou idioma — a exigência
@@ -167,7 +211,14 @@ IDIOMAS_EXIGIDOS_INTL = [
 # claro que o problema não era espanhol especificamente, e sim qualquer
 # língua fora de português e inglês — francês, alemão, holandês e nórdicas
 # aparecem bastante em vaga remota europeia.
-TERMOS_EXCLUIDOS_INTL = IDIOMAS_NAO_FALADOS
+TERMOS_EXCLUIDOS_INTL = IDIOMAS_NAO_FALADOS + [
+    # "Automation" em inglês também é teste de software e automação
+    # industrial (vaga real vista ao vivo: "Electrical and Automation
+    # Engineer Specialist - Night Shift", "Instrumentation - Automation -
+    # SCADA Specialist").
+    "test automation", "qa", "sdet", "plc", "scada", "industrial",
+    "electrical", "instrumentation", "controls engineer",
+]
 
 # Rodízio de termos, mesmo mecanismo do TERMOS_POR_CICLO em config.py (ver
 # _proximo_bloco_termos em main.py) — só que com chave de metadados própria
@@ -205,11 +256,10 @@ TERMOS_POR_CICLO_INTL = 10
 # WeWorkRemotely (agregador global de vaga remota, ver perfis.py) e pelos
 # termos com "latam"/"brazil remote", que não dependem de location.
 LOCATIONS_INTL = [
-    # Só Portugal (nov/2026): o perfil virou PO/PM em Lisboa e no Porto.
-    # "Portugal" é o nome já testado ao vivo no endpoint do LinkedIn; a
-    # cidade é filtrada depois, em CIDADES_INTL, em vez de arriscar um
-    # location de cidade ("Lisbon, Portugal") nunca testado.
-    "Portugal",
+    # América Latina inteira pelo geoId (ver _GEO_IDS em scrapers/linkedin.py),
+    # só a passada remota. Vaga de empresa de fora aberta pro Brasil aparece
+    # aqui com o local "Brazil" ou "Latin America".
+    "Latin America",
 ]
 
 # Sem cidade nenhuma — só remoto, de qualquer país. "Remote" cobre o termo
@@ -229,8 +279,11 @@ LOCATIONS_INTL = [
 # não rendia. Vaga remota que o anúncio ancora em Lisboa/Porto continua
 # passando, porque a cidade aparece no local.
 CIDADES_INTL = [
-    "Lisboa", "Lisbon", "Oeiras", "Amadora", "Sintra", "Cascais", "Almada",
-    "Porto", "Oporto", "Matosinhos", "Vila Nova de Gaia", "Maia",
+    # Só remoto (dez/2026). O mercado aceito é conferido em
+    # MERCADOS_REMOTO_ACEITOS_INTL; remoto sem país declarado ("Remote",
+    # "Anywhere", "Worldwide") passa.
+    "Remote",
+    "Remoto",
 ]
 
 # Ver MERCADOS_REMOTO_ACEITOS em config.py e Job.escopo_remoto/
@@ -254,7 +307,10 @@ CIDADES_INTL = [
 # Na prática quase não entra em jogo: sem "Remote" em CIDADES_INTL, o gate
 # de mercado remoto nem roda (ver Job._avaliar) — fica coerente pra caso
 # remoto volte a ser aceito.
-MERCADOS_REMOTO_ACEITOS_INTL = ["Portugal"]
+# Remoto aberto pro Brasil (dez/2026). "Américas" é o "Americas Remote"/
+# "AMER" de empresa americana, que inclui o Brasil. "US only", Europa,
+# Índia etc. continuam barrados.
+MERCADOS_REMOTO_ACEITOS_INTL = ["Brasil", "LATAM", "Américas"]
 
 # Eixo separado pra isso, controlado por ATIVAR_EIXO_IBERICO — dá pra
 # desligar sem mexer no resto do pipeline internacional (nem em
@@ -294,3 +350,24 @@ DOMINIOS_INDEED_INTL = {
     # Só Portugal, mesma virada do LOCATIONS_INTL.
     "Portugal": "pt.indeed.com",
 }
+
+
+# ATS de empresa de fora (ver scrapers/ats.py). Testadas ao vivo em dez/2026:
+# todas responderam e tinham vaga remota aberta pra Brasil/LATAM/Américas ou
+# global. A maioria das empresas americanas testadas (Zapier, n8n, Notion,
+# Vercel, Stripe...) não tinha nenhuma vaga aberta pra cá e ficou de fora.
+EMPRESAS_ATS_INTL = [
+    # Silver é recrutadora de latino-americano pra startup americana: tinha
+    # "Forward Deployed Engineer" e "Deployed Engineer" pro Brasil.
+    ("Silver (recrutadora LATAM)", "ashby", "silver"),
+    ("Canonical", "greenhouse", "canonical"),
+    ("GitLab", "greenhouse", "gitlab"),
+    ("Supabase", "ashby", "supabase"),
+    ("Customer.io", "greenhouse", "customerio"),
+    ("Oyster", "ashby", "oyster"),
+    ("Addi", "ashby", "addi"),
+    ("Toptal", "lever", "toptal"),
+    ("Twilio", "greenhouse", "twilio"),
+    ("Elastic", "greenhouse", "elastic"),
+    ("Turing", "greenhouse", "turing"),
+]

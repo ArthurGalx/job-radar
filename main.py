@@ -380,6 +380,13 @@ def _enviar_digest_diario(perfil: Perfil):
         )
 
 
+def _com_perfil(perfil: Perfil, titulo: str) -> str:
+    """Com dois perfis ligados saem duas listas (e duas vitrines) no mesmo
+    horário; o nome do perfil no título separa uma da outra. O Brasil fica
+    sem nada, como sempre foi."""
+    return titulo if perfil.chave == "brasil" else f"🌎 {perfil.nome} · {titulo}"
+
+
 def _horarios_de_inscricao(agora: datetime) -> list[datetime]:
     """Horários de inscrição da agenda (ontem até depois de amanhã, ver
     _sessoesDeInscricao no Apps Script) ou, se a agenda não responder, os
@@ -415,7 +422,7 @@ def _enviar_lista_da_sessao(perfil: Perfil, agora: datetime | None = None,
 
     vagas_pendentes = obter_lista_do_dia(perfil.chave)
     inicio_local = inicio.astimezone(_FUSO_BRASILIA)
-    titulo = f"Inscrições de hoje — {inicio_local:%H}h{inicio_local:%M}"
+    titulo = _com_perfil(perfil, f"Inscrições de hoje — {inicio_local:%H}h{inicio_local:%M}")
     if not enviar_lista_do_dia(
         vagas_pendentes, titulo, TAMANHO_LISTA_DO_DIA, DIAS_PRAZO_URGENTE,
         bonus_por_fonte=BONUS_LISTA_POR_FONTE, meta=META_INSCRICOES_POR_SESSAO,
@@ -467,7 +474,7 @@ def _enviar_vitrine_do_dia(perfil: Perfil, agora: datetime, sessoes: list[dateti
     vagas = obter_vitrine(perfil.chave, desde)
     if vagas:
         proxima = proxima_sessao(sessoes, agora)
-        titulo = f"Vitrine de {DIAS_DA_SEMANA[hoje.weekday()]}, {hoje:%d/%m}"
+        titulo = _com_perfil(perfil, f"Vitrine de {DIAS_DA_SEMANA[hoje.weekday()]}, {hoje:%d/%m}")
         if not enviar_vitrine(
             vagas, titulo, VITRINE_DESTAQUES, VITRINE_MAX_LINHAS,
             proxima=descrever_sessao(proxima, hoje) if proxima else None, hoje=hoje,
@@ -705,6 +712,10 @@ def _rodar_um_ciclo_de_cada(perfis: list[Perfil], ignorar_cadencia: bool = False
             logger.info(
                 f"[{perfil.nome}] Já rodou hoje (perfil de cadência diária) — pulando neste ciclo."
             )
+            # A busca pula, a entrega não (dez/2026): o perfil internacional
+            # busca no primeiro ciclo do dia, mas a lista do horário de
+            # inscrição sai no ciclo das 17h e a vitrine depois das 19h.
+            _enviar_digest_diario(perfil)
             continue
 
         print(f"\n{'=' * 50}")

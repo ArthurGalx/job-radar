@@ -26,6 +26,10 @@ MAX_PAGINAS = 3
 _GEO_IDS = {
     "brasil": "106057199",
     "brazil": "106057199",
+    # Testado ao vivo (dez/2026): o texto "Latin America" sozinho não filtra
+    # nada, mas com este geoId a busca devolve vaga do Brasil, México,
+    # Colômbia e Chile.
+    "latin america": "91000011",
 }
 
 

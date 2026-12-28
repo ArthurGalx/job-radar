@@ -12,6 +12,7 @@ depois sem ninguém entender por quê.
 import pytest
 
 from config import EMPRESAS_ATS
+from config_intl import EMPRESAS_ATS_INTL
 from job import Job
 from perfis import PERFIL_BR
 from scrapers.ats import AtsScraper, _modalidade
@@ -117,7 +118,7 @@ def test_modalidade(nome, local, declarado, esperado):
 
 def test_lista_de_empresas_bem_formada():
     plataformas = {"greenhouse", "lever", "ashby"}
-    for nome, plataforma, slug in EMPRESAS_ATS:
+    for nome, plataforma, slug in EMPRESAS_ATS + EMPRESAS_ATS_INTL:
         assert plataforma in plataformas, f"{nome}: plataforma '{plataforma}' não existe"
         assert nome and slug
 
@@ -166,3 +167,26 @@ def test_credito_imobiliario_nao_e_setor_restrito():
     NEGÓCIO da empresa, não um produto que ela vende."""
     vaga = _vaga(empresa="XP", descricao="Oferecemos crédito imobiliário, seguros e investimentos.")
     assert vaga.barreira(PERFIL_BR.regras) == (0, [])
+
+
+def test_ashby_junta_locais_secundarios(monkeypatch):
+    # Vaga com local principal "Mexico" e Brasil como secundário (formato
+    # real da recrutadora Silver, dez/2026): sem o secundário, o filtro de
+    # mercado do perfil internacional barrava uma vaga aberta pro Brasil.
+    monkeypatch.setattr(AtsScraper, "_get", lambda self, url: {"jobs": [{
+        "title": "Forward Deployed Engineer",
+        "location": "Mexico",
+        "secondaryLocations": [{"location": "Brazil"}, {"location": "Mexico"}],
+        "isRemote": True,
+        "jobUrl": "https://jobs.ashbyhq.com/x/1",
+        "descriptionPlain": "",
+    }]})
+    vaga = _scraper()._ashby("Silver", "silver")[0]
+    assert vaga.local == "Mexico; Brazil"
+    assert vaga.modalidade == "Remoto"
+    from perfis import PERFIL_INTL
+    assert vaga.combina_com(PERFIL_INTL.regras)
+
+
+def test_home_based_e_remoto():
+    assert _modalidade("Home based - Worldwide") == "Remoto"

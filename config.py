@@ -74,6 +74,17 @@ KEYWORDS_CARGO_FORTE = [
     "Analista de Automação",
     "Analista de Automações",
     "Analista de Processos e Automação",
+    # Foco em automação também no Brasil (dez/2026, pedido do usuário).
+    # Implantação é configurar o software no cliente e integrar sistemas,
+    # a mesma família de Implementation/Forward Deployed. Implantação de
+    # ERP continua fora por TERMOS_EXCLUIDOS_TITULO (erp, totvs, sap).
+    # "Automation Specialist" não é nível em inglês (ver _COMPOSTOS_DE_CARGO
+    # em job.py); "Especialista em Automação" continua barrado como nível.
+    "Analista de Implantação",
+    "Consultor de Implantação",
+    "Analista de RPA",
+    "AI Automation",
+    "Automation Specialist",
     "Dueño de Producto",
     # Forward Deployed Engineer / AI deployment (dez/2026, pedido do usuário
     # depois de ser chamado no LinkedIn pra uma vaga dessas): quem fica do
@@ -707,23 +718,29 @@ NIVEIS_EXCLUIDOS = ["Sênior", "Especialista", "Liderança"]
 # Ao fazer um curso do plano (Jira, PSPO I, CS50 Python...), mova o item
 # de LACUNAS_CURRICULO pra REQUISITOS_QUE_TEM.
 REQUISITOS_QUE_TEM = {
-    "dados e KPIs": ["kpi", "kpis", "metricas", "indicadores", "analise de dados", "dashboard", "metabase"],
+    # Termos em inglês (dez/2026): a descrição de vaga de fora vem em inglês.
+    "dados e KPIs": ["kpi", "kpis", "metricas", "indicadores", "analise de dados", "dashboard", "metabase",
+                     "metrics", "data analysis"],
     "SQL": ["sql", "bigquery"],
-    "backlog e priorização": ["backlog", "priorizacao", "priorizar", "roadmap"],
+    "backlog e priorização": ["backlog", "priorizacao", "priorizar", "roadmap", "prioritization", "prioritize"],
     "Scrum/Kanban": ["scrum", "kanban", "metodologias ageis", "metodologia agil"],
-    "histórias e critérios de aceite": ["historias de usuario", "user stories", "user story", "criterios de aceite", "criterios de aceitacao"],
-    "APIs e integrações": ["api", "apis", "integracao", "integracoes", "webhook"],
+    "histórias e critérios de aceite": ["historias de usuario", "user stories", "user story", "criterios de aceite", "criterios de aceitacao",
+                                         "acceptance criteria"],
+    "APIs e integrações": ["api", "apis", "integracao", "integracoes", "webhook", "integration", "integrations"],
     # "make" ficou de fora: em inglês é verbo ("make an impact").
-    "automação (n8n/low-code)": ["n8n", "zapier", "low-code", "no-code", "lowcode", "nocode", "rpa", "automacao de processos"],
+    "automação (n8n/low-code)": ["n8n", "zapier", "low-code", "no-code", "lowcode", "nocode", "rpa", "automacao de processos",
+                                 "process automation", "workflow automation"],
     "IA generativa": ["ia generativa", "genai", "llm", "llms", "chatgpt", "agentes de ia", "agente de ia", "inteligencia artificial",
-                      "mcp", "model context protocol", "ia agentica", "agentic"],
-    "discovery": ["discovery", "pesquisa com usuarios", "ux research", "entrevistas com usuarios"],
-    "funil e growth": ["funil", "conversao", "retencao", "growth"],
+                      "mcp", "model context protocol", "ia agentica", "agentic",
+                      "generative ai", "ai agent", "ai agents", "artificial intelligence"],
+    "discovery": ["discovery", "pesquisa com usuarios", "ux research", "entrevistas com usuarios",
+                  "user research", "user interviews"],
+    "funil e growth": ["funil", "conversao", "retencao", "growth", "funnel", "conversion", "retention"],
     "inglês": ["ingles", "english"],
 }
 LACUNAS_CURRICULO = {
     "Jira/Confluence": ["jira", "confluence", "azure devops"],
-    "certificação de PO/ágil": ["pspo", "cspo", "psm", "pmp", "certificacao"],
+    "certificação de PO/ágil": ["pspo", "cspo", "psm", "pmp", "certificacao", "certification"],
     "Python": ["python"],
     "nuvem (AWS/Azure/GCP)": ["aws", "gcp", "google cloud", "cloud computing"],
 }

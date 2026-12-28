@@ -134,21 +134,21 @@ def test_extrair_escopo_remoto(nome, local, modalidade, esperado):
 # ---------------------------------------------------------------------------
 
 CASOS_COMBINA_COM = [
-    # Perfil internacional (nov/2026): virou PO/PM em Lisboa e no Porto —
-    # CIDADES_INTL é allowlist de cidade portuguesa, sem "Remote". Remoto
-    # global (12 vagas, zero inscrição) deixou de passar.
+    # Perfil internacional (dez/2026): vaga REMOTA aberta pro Brasil, LATAM
+    # ou Américas, ou remota sem país. Presencial (até em Lisboa, o alvo
+    # anterior) e remoto de outro mercado ficam fora.
     ("seattle-barrada-perfil-intl", "Product Manager Digital", "Greater Seattle Area", "Remoto", PERFIL_INTL, False),
-    ("lisboa-passa-perfil-intl", "Product Owner", "Lisbon, Lisbon, Portugal", "Híbrido", PERFIL_INTL, True),
-    ("lisboa-em-portugues-passa", "Product Owner", "Lisboa, Portugal", "Presencial", PERFIL_INTL, True),
-    ("porto-passa-perfil-intl", "Associate Product Manager", "Porto, Porto, Portugal", "Presencial", PERFIL_INTL, True),
-    ("grande-lisboa-passa", "Product Analyst", "Oeiras, Lisboa, Portugal", "Híbrido", PERFIL_INTL, True),
-    ("remota-global-agora-barrada", "Product Owner", "Remote", "Remoto", PERFIL_INTL, False),
-    ("us-only-agora-barrada", "Product Owner", "Remote — US only", "Remoto", PERFIL_INTL, False),
-    ("remota-ancorada-em-lisboa-passa", "Product Owner", "Lisbon, Portugal", "Remoto", PERFIL_INTL, True),
+    ("lisboa-presencial-agora-barrada", "Product Owner", "Lisbon, Lisbon, Portugal", "Híbrido", PERFIL_INTL, False),
+    ("remota-global-passa", "Product Owner", "Remote", "Remoto", PERFIL_INTL, True),
+    ("remota-worldwide-passa", "Implementation Specialist", "Home based - Worldwide", "Remoto", PERFIL_INTL, True),
+    ("remota-brasil-passa", "Automation Specialist", "São Paulo, Brazil", "Remoto", PERFIL_INTL, True),
+    ("remota-latam-passa", "Solutions Engineer", "LatAm", "Remoto", PERFIL_INTL, True),
+    ("remota-americas-passa", "Customer Success Engineer", "Americas Remote", "Remoto", PERFIL_INTL, True),
+    ("us-only-barrada", "Product Owner", "Remote — US only", "Remoto", PERFIL_INTL, False),
+    ("remota-portugal-barrada", "Product Owner", "Lisbon, Portugal", "Remoto", PERFIL_INTL, False),
     ("madrid-barrada", "Product Owner", "Madrid, Spain", "Presencial", PERFIL_INTL, False),
-    ("braga-fora-da-lista-barrada", "Product Owner", "Braga, Portugal", "Presencial", PERFIL_INTL, False),
     # Corte de nível vale nos dois perfis.
-    ("senior-barrado-perfil-intl", "Senior Product Owner", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
+    ("senior-barrado-perfil-intl", "Senior Product Owner", "Remote", "Remoto", PERFIL_INTL, False),
 
     # Perfil Brasil: cargo e cidade são checados em campos separados
     # (título vs. local) — cidade fora da lista aceita barra mesmo com
@@ -227,13 +227,13 @@ CASOS_COMBINA_COM = [
     # Blocklist do perfil internacional: o usuário fala português e inglês,
     # não espanhol. Vaga que exige outra língua no título é rejeitada mesmo
     # passando em cargo e cidade.
-    ("exige-espanhol-barrada", "Product Owner (Spanish Speaker)", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
+    ("exige-espanhol-barrada", "Product Owner (Spanish Speaker)", "Remote", "Remoto", PERFIL_INTL, False),
     # A blocklist cobre TODA língua fora de português e inglês, não só
     # espanhol — francês, alemão, holandês e nórdicas aparecem bastante em
     # vaga europeia.
-    ("exige-frances-barrada", "Product Owner - French Speaking", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
-    ("exige-alemao-barrada", "Product Owner (German C1)", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
-    ("exige-holandes-barrada", "Product Owner - Dutch Native", "Porto, Portugal", "Presencial", PERFIL_INTL, False),
+    ("exige-frances-barrada", "Product Owner - French Speaking", "Remote", "Remoto", PERFIL_INTL, False),
+    ("exige-alemao-barrada", "Product Owner (German C1)", "Remote", "Remoto", PERFIL_INTL, False),
+    ("exige-holandes-barrada", "Product Owner - Dutch Native", "Remote", "Remoto", PERFIL_INTL, False),
     # A blocklist vale no perfil BRASIL também: vaga bilíngue de mercado
     # local existe aqui ("Product Owner - Francês Fluente").
     ("exige-frances-barrada-no-br", "Product Owner - Francês Fluente", "São Paulo, SP", "Presencial", PERFIL_BR, False),
@@ -241,8 +241,8 @@ CASOS_COMBINA_COM = [
     # Menção a PAÍS não é exigência de idioma: o match é por borda de
     # palavra, então "german" não bate "Germany".
     ("pais-no-titulo-nao-e-idioma", "Product Owner - Germany Team", "São Paulo, SP", "Presencial", PERFIL_BR, True),
-    ("exige-espanhol-em-espanhol-barrada", "Product Owner - Español", "Lisbon, Portugal", "Presencial", PERFIL_INTL, False),
-    ("portugues-continua-passando", "Product Owner - Portuguese Speaker", "Lisbon, Portugal", "Presencial", PERFIL_INTL, True),
+    ("exige-espanhol-em-espanhol-barrada", "Product Owner - Español", "Remote", "Remoto", PERFIL_INTL, False),
+    ("portugues-continua-passando", "Product Owner - Portuguese Speaker", "Remote - Brazil", "Remoto", PERFIL_INTL, True),
     # MEDIDO ao vivo na Gupy: o card corta o nome da cidade em ~10
     # caracteres ("Santo Andr... - SP"). CIDADES tem as duas grafias por
     # causa disso — nenhuma das duas cobre a outra (borda de palavra).
@@ -571,3 +571,85 @@ def test_arquiteto_de_solucoes_ia(titulo, esperado):
 )
 def test_mid_e_pleno(titulo, nivel):
     assert _detectar_senioridade(titulo) == nivel
+
+
+
+# Perfil internacional remoto em inglês (dez/2026): cargos de automação,
+# implantação e solutions, com a blocklist de QA/indústria.
+@pytest.mark.parametrize(
+    "titulo,esperado",
+    [
+        ("AI Automation Specialist", True),
+        ("Automation Engineer", True),
+        ("Workflow Automation Analyst", True),
+        ("Implementation Specialist", True),
+        ("Implementation Consultant - SaaS", True),
+        ("Solutions Engineer", True),
+        ("Forward Deployed Engineer", True),
+        ("AI Solutions Architect", True),
+        ("Business Analyst - Mid", True),
+        ("Junior Operations Analyst", True),
+        ("Business Analyst", False),
+        ("Test Automation Engineer", False),
+        ("QA Automation Engineer", False),
+        ("Industrial Automation Engineer", False),
+        ("Senior Automation Specialist", False),
+        ("Customer Success Manager", False),
+        ("Software Engineer", False),
+        ("Solutions Architect AWS", False),
+    ],
+)
+def test_perfil_internacional_cargos(titulo, esperado):
+    job = Job(
+        titulo=titulo,
+        empresa="X",
+        local="Remote",
+        link="https://teste.invalido/intl",
+        site="ATS",
+        modalidade="Remoto",
+    )
+    assert job.combina_com(PERFIL_INTL.regras) is esperado
+
+
+@pytest.mark.parametrize(
+    "titulo,nivel",
+    [
+        ("Implementation Specialist", "Não especificado"),
+        ("AI Automation Specialist", "Não especificado"),
+        ("Senior Automation Specialist", "Sênior"),
+        ("Product Specialist", "Especialista"),
+    ],
+)
+def test_specialist_como_nome_de_cargo(titulo, nivel):
+    assert _detectar_senioridade(titulo) == nivel
+
+
+@pytest.mark.parametrize(
+    "titulo,esperado",
+    [
+        ("Analista de Implantação Jr", True),
+        ("Analista de RPA Pleno", True),
+        ("Automation Specialist", True),
+        ("Analista de Implantação ERP", False),
+        ("Especialista em Automação", False),
+    ],
+)
+def test_automacao_no_perfil_br(titulo, esperado):
+    job = Job(
+        titulo=titulo,
+        empresa="X",
+        local="São Paulo, SP",
+        link="https://teste.invalido/automacao",
+        site="LinkedIn",
+        modalidade="Híbrido",
+    )
+    assert job.combina_com(PERFIL_BR.regras) is esperado
+
+
+def test_anos_de_experiencia_em_ingles():
+    job = Job(titulo="Implementation Specialist", empresa="X", local="Remote",
+              link="https://teste.invalido/anos", site="ATS", modalidade="Remoto")
+    job.descricao = "You have 5+ years of experience with SaaS implementation and API integrations."
+    tem, falta = job.encaixe()
+    assert "5+ anos de experiência" in falta
+    assert "APIs e integrações" in tem

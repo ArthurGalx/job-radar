@@ -53,7 +53,9 @@ _PADRAO_LINHAS_VAZIAS = re.compile(r"\n{3,}")
 # Mesmo limite do resto do projeto (ver scrapers/descricao_comum.py).
 MAX_CARACTERES = 6000
 
-_TERMOS_REMOTO = ("remote", "remoto", "home office", "anywhere", "teletrabalho")
+# "home based": como a Canonical escreve vaga remota ("Home based -
+# Worldwide"), achado na lista do perfil internacional (dez/2026).
+_TERMOS_REMOTO = ("remote", "remoto", "home office", "home based", "anywhere", "teletrabalho")
 _TERMOS_HIBRIDO = ("hybrid", "híbrido", "hibrido")
 
 
@@ -191,7 +193,13 @@ class AtsScraper(BaseScraper):
         dados = self._get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}")
         vagas = []
         for v in dados.get("jobs", []):
-            local = v.get("location", "") or ""
+            # Locais secundários entram no texto (dez/2026): vaga com local
+            # principal "Mexico" e "Brazil" como secundário é aberta pro
+            # Brasil, e só o principal fazia o filtro de mercado barrar.
+            locais = [v.get("location", "") or ""] + [
+                (x or {}).get("location", "") for x in v.get("secondaryLocations") or []
+            ]
+            local = "; ".join(dict.fromkeys(l for l in locais if l))
             job = Job(
                 titulo=v.get("title", ""),
                 empresa=nome,
