@@ -697,3 +697,29 @@ def test_areas_novas_no_perfil_intl(titulo, esperado):
     job = Job(titulo=titulo, empresa="X", local="Remote",
               link="https://teste.invalido/areas-intl", site="ATS", modalidade="Remoto")
     assert job.combina_com(PERFIL_INTL.regras) is esperado
+
+
+
+@pytest.mark.parametrize(
+    "titulo,descricao,esperado",
+    [
+        ("Product Owner Pleno - SOC", "", True),
+        ("Analista de CRM", "", True),
+        ("Product Owner III", "Buscamos uma pessoa para a vaga de Product Owner com experiência em "
+         "metodologias ágeis. Você vai trabalhar com o nosso time de produto e não precisa de "
+         "conhecimento em código. " * 3, True),
+        ("Forward Deployed Engineer (Sao Paulo, BR)", "", False),
+        ("Junior Solutions Engineer", "", False),
+        ("Solutions Engineer", "You will work with our customers and the sales team. Your role is to "
+         "design integrations for the platform and you are experienced with APIs. " * 3, False),
+    ],
+)
+def test_anuncio_em_portugues(titulo, descricao, esperado):
+    from job import anuncio_em_portugues
+    assert anuncio_em_portugues(titulo, descricao) is esperado
+
+
+def test_cadastro_nao_e_onboarding():
+    job = Job(titulo="Analista de Onboarding / Cadastro", empresa="X", local="São Paulo, SP",
+              link="https://teste.invalido/cadastro", site="LinkedIn", modalidade="Híbrido")
+    assert not job.combina_com(PERFIL_BR.regras)

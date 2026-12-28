@@ -754,6 +754,9 @@ TERMOS_EXCLUIDOS_TITULO = [
     # Prospecção por telefone (dez/2026): "Pré-Vendas (SDR)" é vendas, não
     # a pré-venda técnica que entrou nas keywords.
     "sdr", "bdr", "telemarketing",
+    # "Analista de Onboarding / Cadastro" (visto na 1ª rodada, dez/2026) é
+    # cadastro de cliente no sistema, não onboarding de software.
+    "cadastro",
 ]
 
 # Nível barrado pelo título (ver _detectar_senioridade em job.py). MEDIDO

@@ -53,7 +53,7 @@ from exporters.sheets import (
     sessoes_de_inscricao,
     valores_da_acao,
 )
-from job import _normalizar
+from job import _normalizar, anuncio_em_portugues
 from scrapers.descricao_gupy import buscar_descricao as descricao_gupy, buscar_endereco, buscar_prazo
 from scrapers.descricao_solides import buscar_descricao as descricao_solides
 from scrapers.descricao_linkedin import buscar_descricao as descricao_linkedin
@@ -549,6 +549,14 @@ def ciclo_de_busca(perfil: Perfil):
 
             novas_da_fonte = 0
             for vaga in vagas_filtradas:
+                # Vaga em português no perfil internacional (empresa
+                # brasileira na busca da América Latina): fica de fora SEM
+                # salvar, porque ja_vista vale pros dois perfis e salvar
+                # aqui esconderia a vaga do perfil Brasil.
+                if perfil.somente_ingles and anuncio_em_portugues(vaga.titulo, vaga.descricao):
+                    logger.info(f"[{perfil.nome}] Anúncio em português, fica pro perfil Brasil: {vaga.titulo} - {vaga.empresa}")
+                    continue
+
                 if ja_vista(vaga):
                     continue
 
