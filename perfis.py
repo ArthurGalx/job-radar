@@ -120,6 +120,10 @@ class Perfil:
     # significaria pular o dia inteiro sempre que o atraso passasse da
     # virada de hora.
     uma_vez_por_dia: bool = False
+    # Só vaga com anúncio em inglês (perfil internacional, dez/2026). A
+    # busca do LinkedIn na América Latina também traz vaga de empresa
+    # brasileira escrita em português — essa é do perfil Brasil.
+    somente_ingles: bool = False
 
 
 # Regra primária: São Paulo/Grande SP (ver CIDADES em config.py — era o
@@ -352,6 +356,7 @@ PERFIL_INTL = Perfil(
     definicao_scrapers=_SCRAPERS_INTL,
     max_scrapers_concorrentes=3,
     uma_vez_por_dia=True,
+    somente_ingles=True,
 )
 
 PERFIS = {

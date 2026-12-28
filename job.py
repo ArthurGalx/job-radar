@@ -25,6 +25,28 @@ def _normalizar(texto: str) -> str:
     return "".join(c for c in sem_acento if not unicodedata.combining(c))
 
 
+_PALAVRAS_PT = ("de", "para", "com", "voce", "experiencia", "vaga", "nossa", "nosso", "nao", "sao", "uma", "conhecimento")
+_PALAVRAS_EN = ("the", "and", "with", "you", "experience", "our", "will", "your", "for", "are", "team", "role")
+
+
+def anuncio_em_portugues(titulo: str, descricao: str) -> bool:
+    """Anúncio escrito em português (perfil internacional, dez/2026).
+
+    Conta palavras comuns de cada língua na descrição. Sem descrição, olha
+    só o título atrás de nível em português ("Pleno", "Júnior", "Sênior")
+    ou "Analista". "São Paulo" no título não conta: a recrutadora Silver
+    escreve "Forward Deployed Engineer (Sao Paulo, BR)" em vaga em inglês.
+    """
+    texto = _normalizar(descricao or "")
+    palavras = re.findall(r"[a-z]+", texto)
+    if len(palavras) >= 40:
+        pt = sum(palavras.count(p) for p in _PALAVRAS_PT)
+        en = sum(palavras.count(p) for p in _PALAVRAS_EN)
+        return pt > en
+    # "Junior"/"Senior" sem acento também são inglês; com acento, não.
+    return bool(re.search(r"(?<!\w)(pleno|analista|vaga|júnior|sênior)(?!\w)", titulo.lower()))
+
+
 def _contem_termo(termo: str, texto: str, aceitar_plural: bool = False) -> bool:
     """Substring com borda de palavra, não substring cru.
 
