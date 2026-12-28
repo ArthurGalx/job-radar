@@ -99,6 +99,44 @@ KEYWORDS_CARGO_FORTE = [
     "Forward Deployment",
     "AI Deployment",
     "Deployment Strategist",
+    # Três áreas novas (dez/2026, pedido do usuário: "outro tipo de vaga pra
+    # passar também"), escolhidas pelo histórico de Make, APIs e agentes de
+    # IA e por contratarem júnior/pleno em empresa de software.
+    #
+    # Pré-vendas técnica: montar a demonstração e a prova de conceito pro
+    # cliente. "Pré-Vendas" sozinho fica AMBÍGUO abaixo: no Brasil muitas
+    # vezes é SDR (ligação de prospecção), outra profissão.
+    "Pré-Vendas Técnico",
+    "Pré-Vendas Técnica",
+    "Engenheiro de Pré-Vendas",
+    "Solutions Engineer",
+    "Pre-Sales Engineer",
+    "Presales Engineer",
+    # Customer Success técnico e onboarding: colocar o cliente pra usar o
+    # produto. "Customer Success" sozinho fica ambíguo/com nível abaixo.
+    "Customer Success Técnico",
+    "CS Técnico",
+    "Customer Success Engineer",
+    "Technical Customer Success",
+    # "Analista de Customer Success" é título de empresa de software quase
+    # sempre (varejo e banco chamam de atendimento/relacionamento).
+    "Analista de Customer Success",
+    "Analista de Sucesso do Cliente",
+    "Analista de Onboarding",
+    "Onboarding Specialist",
+    "Analista de Implementação",
+    # CRM e automação de marketing: régua de e-mail, fluxo no HubSpot/RD
+    # Station, integração do CRM — automação na prática. "Analista de
+    # Automação de Marketing" já passa por "Analista de Automação".
+    "Analista de CRM",
+    "CRM Analyst",
+    "Automação de Marketing",
+    "Marketing Automation",
+    "Marketing Operations",
+    "Marketing Ops",
+    "Revenue Operations",
+    "RevOps",
+    "HubSpot",
 ]
 
 # Cargo ambíguo: título que também é usado em vaga sem nada a ver com
@@ -153,6 +191,15 @@ KEYWORDS_CARGO_AMBIGUO = [
     "Project Manager",
     "Program Manager",
     "Analista de Performance",
+    # Dez/2026, ver as três áreas novas no fim de KEYWORDS_CARGO_FORTE.
+    "Pré-Vendas",
+    "Pré Vendas",
+    "Pre-Sales",
+    "Presales",
+    "Sales Engineer",
+    "Engenheiro de Soluções",
+    "Customer Success",
+    "Sucesso do Cliente",
 ]
 
 # Termo que precisa aparecer junto no título quando o cargo é ambíguo, pra
@@ -261,6 +308,10 @@ KEYWORDS_CARGO_COM_NIVEL = [
     "Analista de Negócios",
     "Analista Negócios",
     "Business Analyst",
+    # "Analista de Customer Success Jr" é vaga de empresa de software quase
+    # sempre; sem nível, pede palavra de tecnologia no título.
+    "Customer Success",
+    "Sucesso do Cliente",
 ]
 NIVEIS_QUE_CONFIRMAM_CARGO = ["Júnior", "Pleno"]
 
@@ -700,6 +751,9 @@ TERMOS_EXCLUIDOS_TITULO = [
     "automacao industrial", "automacao e controle",
     # Qualidade de software.
     "qa", "quality assurance", "tester", "teste", "testes",
+    # Prospecção por telefone (dez/2026): "Pré-Vendas (SDR)" é vendas, não
+    # a pré-venda técnica que entrou nas keywords.
+    "sdr", "bdr", "telemarketing",
 ]
 
 # Nível barrado pelo título (ver _detectar_senioridade em job.py). MEDIDO

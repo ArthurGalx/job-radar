@@ -653,3 +653,47 @@ def test_anos_de_experiencia_em_ingles():
     tem, falta = job.encaixe()
     assert "5+ anos de experiência" in falta
     assert "APIs e integrações" in tem
+
+
+# Três áreas novas no perfil Brasil (dez/2026): pré-vendas técnica,
+# Customer Success técnico/onboarding e CRM/automação de marketing.
+@pytest.mark.parametrize(
+    "titulo,esperado",
+    [
+        ("Analista de Pré-Vendas Técnico", True),
+        ("Analista de Pré-Vendas TI", True),
+        ("Analista de Pré-Vendas", False),
+        ("Analista de Pré-Vendas (SDR)", False),
+        ("Solutions Engineer", True),
+        ("Engenheiro de Soluções", False),
+        ("Analista de Customer Success", True),
+        ("Analista de Sucesso do Cliente Jr", True),
+        ("Customer Success Manager", False),
+        ("Analista de Onboarding", True),
+        ("Analista de CRM Pleno", True),
+        ("Analista de Automação de Marketing", True),
+        ("RevOps Analyst", True),
+        ("Especialista em CRM", False),
+    ],
+)
+def test_areas_novas_no_perfil_br(titulo, esperado):
+    job = Job(titulo=titulo, empresa="X", local="São Paulo, SP",
+              link="https://teste.invalido/areas", site="LinkedIn", modalidade="Híbrido")
+    assert job.combina_com(PERFIL_BR.regras) is esperado
+
+
+@pytest.mark.parametrize(
+    "titulo,esperado",
+    [
+        ("SaaS Sales Engineer", True),
+        ("Sales Engineer", False),
+        ("Marketing Automation Specialist", True),
+        ("CRM Specialist", True),
+        ("Junior Customer Success", True),
+        ("SDR", False),
+    ],
+)
+def test_areas_novas_no_perfil_intl(titulo, esperado):
+    job = Job(titulo=titulo, empresa="X", local="Remote",
+              link="https://teste.invalido/areas-intl", site="ATS", modalidade="Remoto")
+    assert job.combina_com(PERFIL_INTL.regras) is esperado

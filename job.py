@@ -705,7 +705,8 @@ _COMPOSTOS_DE_CARGO = re.compile(
     # (dez/2026, perfil internacional): "Implementation Specialist" e
     # "Automation Specialist" são cargo de entrada em empresa de software.
     # "Senior Automation Specialist" continua Sênior pelo "senior".
-    r"|(?:implementation|automation|onboarding|integrations?)\s+specialist",
+    r"|(?:implementation|automation|onboarding|integrations?|crm|hubspot"
+    r"|pre-?\s?sales|customer\s+success)\s+specialist",
     re.IGNORECASE,
 )
 

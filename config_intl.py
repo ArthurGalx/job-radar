@@ -77,6 +77,17 @@ KEYWORDS_INTL = [
     # fora: é gestão de conta, sem parte técnica.
     "Customer Success Engineer",
     "Technical Customer Success",
+    # Pré-vendas técnica e CRM/automação de marketing (dez/2026, as mesmas
+    # áreas novas do perfil Brasil).
+    "Pre-Sales Engineer",
+    "Presales Engineer",
+    "Marketing Automation",
+    "Marketing Operations",
+    "Revenue Operations",
+    "RevOps",
+    "CRM Analyst",
+    "CRM Specialist",
+    "HubSpot",
 ]
 
 # MEDIDO contra as 1.168 vagas do jobs.db real: "Business Analyst" como
@@ -92,6 +103,10 @@ KEYWORDS_AMBIGUO_INTL = [
     "Operations Analyst",
     "Project Manager",
     "Program Manager",
+    "Customer Success",
+    "Sales Engineer",
+    "Pre-Sales",
+    "Presales",
 ]
 
 # Mesmo caminho do perfil BR (KEYWORDS_CARGO_COM_NIVEL): passa sem domínio
@@ -100,6 +115,7 @@ KEYWORDS_COM_NIVEL_INTL = [
     "Product Manager",
     "Business Analyst",
     "Operations Analyst",
+    "Customer Success",
 ]
 
 # Mesmo papel do QUALIFICADORES_DOMINIO do config.py, em inglês. Nenhum
@@ -158,6 +174,12 @@ TERMOS_BUSCA_INTL = [
     "no-code",
     "zapier",
     "n8n",
+    "presales",
+    "sales engineer",
+    "customer success",
+    "marketing automation",
+    "revops",
+    "crm",
 ]
 
 # MEDIDO: filtro de cargo (KEYWORDS_INTL) nunca checou idioma — a exigência
@@ -228,7 +250,8 @@ TERMOS_EXCLUIDOS_INTL = IDIOMAS_NAO_FALADOS + [
 # rodar de fato — não estava no workflow do GitHub Actions). 27 termos x até
 # 6 países/domínios por fonte já é bastante busca; bloco de 10 mantém o
 # custo por ciclo parecido com o do perfil BR.
-TERMOS_POR_CICLO_INTL = 10
+# 26 termos em 2 dias (o perfil busca uma vez por dia).
+TERMOS_POR_CICLO_INTL = 13
 
 # Mercados pesquisados por rodada de busca no LinkedIn (parâmetro location
 # do endpoint). Lista enxuta de propósito — cada país aqui multiplica o
